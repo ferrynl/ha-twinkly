@@ -150,7 +150,10 @@
       link(t[7], "/actions/workflows/twinkly-stable.yml"), updateButton);
     const updateNotification = node("p", updating ? u[1] : updateFailed ? u[10] : "");
     updateNotification.setAttribute("role", "status");
-    source.append(updateNotification);
+    const exportLink = node("a", "JSON export");
+    exportLink.href = "security-center/export";
+    exportLink.download = "christmas-security.json";
+    source.append(updateNotification, exportLink);
     if (updateReport) {
       const checked = new Date(updateReport.checked_at).toLocaleString(language.value || "nl");
       source.append(node("p", updateText(updateReport.app)), node("p", u[9] + " · " + checked));

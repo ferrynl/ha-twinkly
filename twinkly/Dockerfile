@@ -11,6 +11,7 @@ COPY images/HUE ./images/HUE
 COPY matrix_gifs ./matrix_gifs
 RUN python matrix_gifs/generate.py
 COPY modules ./modules
+COPY security_center ./security_center
 COPY test_*.py ./
 RUN python -m py_compile app.py test_dashboard.py && python -m unittest discover -v
 # The Supervisor mounts /data over the image filesystem, with existing files
