@@ -1,3 +1,8 @@
+## 2.0.1
+
+- Voeg een JSON-export van lokale beveiligingscontroles toe via de gedeelde Security Center-kern.
+- Behoud de bestaande ingress-beveiliging; CVE-details in de gedeelde export zijn nog niet beschikbaar.
+
 ## 2.0.0
 
 - **Eén dashboard voor je verlichting.** Bedien Twinkly, Philips Hue en Govee vanuit Home. Maak kamers, groepen en scènes voor verschillende merken en gebruik de merkpagina’s voor functies van een specifieke lamp, Bridge of controller.
