@@ -9,6 +9,7 @@ import sys
 from types import SimpleNamespace
 
 from aiohttp import web
+from security_center import export_report
 
 from .security_reports import SecurityReports
 from .update_status import UpdateStatus
@@ -129,6 +130,14 @@ def install(app, directory, data_dir, middleware):
         report = await reports.check(installed_version())
         return web.json_response(report, headers={"Cache-Control": "no-store"})
 
+    async def download(request):
+        checks = await local_checks(middleware, data_dir)
+        checks.insert(0, {"id": "middleware_installed", "result": "pass" if middleware in request.app.middlewares else "fail"})
+        local = [{"key": item["id"], "status": {"pass": "ok", "fail": "error"}.get(item["result"], "unknown")} for item in checks]
+        payload = export_report(app="Christmas Control Center", version=installed_version(), local_checks=local)
+        return web.json_response(payload, headers={"Cache-Control": "no-store", "Content-Disposition": 'attachment; filename="christmas-security.json"'})
+
+    app.router.add_get("/security-center/export", download)
     app.router.add_get("/security-center/status", status)
     app.router.add_post("/security-center/reports", check_reports)
     app.router.add_post("/security-center/updates", check_updates)
