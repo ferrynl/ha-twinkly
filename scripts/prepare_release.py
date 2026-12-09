@@ -24,6 +24,8 @@ def prepare(source, target, version):
     if not match[4]:
         return
 
+    # Beta has different ports and must never reuse the stable image.
+    config.pop('image', None)
     config.update(
         name="Christmas Control Center Beta",
         slug="twinkly_kerst_beta",

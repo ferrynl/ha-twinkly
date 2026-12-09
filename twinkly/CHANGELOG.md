@@ -1,3 +1,7 @@
+## 2.0.2
+
+- Download vooraf gebouwde en geteste AMD64- en ARM64-containers voor de stabiele app; geen lokale Docker-build meer.
+
 ## 2.0.1
 
 - Voeg een JSON-export van lokale beveiligingscontroles toe via de gedeelde Security Center-kern.
