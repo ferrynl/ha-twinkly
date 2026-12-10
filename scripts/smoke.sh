@@ -28,6 +28,7 @@ docker run --rm -i -v "$data:/data" --entrypoint /bin/sh "$image" -ec '
 {"ddp_source":"127.0.0.1","discovery_broadcast":"255.255.255.255","fps":20,"media_player":""}
 JSON
 
+started_ns=$(date +%s%N)
 docker run --detach --name "$name" --network host -v "$data:/data" "$image"
 for _ in $(seq 1 30); do
   if [[ "$(curl --silent --max-time 2 --output /dev/null --write-out '%{http_code}' "http://127.0.0.1:$http_port/")" == 403 ]]; then
@@ -43,6 +44,10 @@ for _ in $(seq 1 30); do
       temp=$(mktemp /data/smoke.XXXXXX)
       rm "$temp"
     '
+    ended_ns=$(date +%s%N)
+    echo "Startup duration (ms): $(( (ended_ns-started_ns)/1000000 ))"
+    docker image inspect "$image" --format 'Image size (bytes): {{.Size}}'
+    docker stats --no-stream --format 'Runtime sample: CPU={{.CPUPerc}} Memory={{.MemUsage}} Network={{.NetIO}} BlockIO={{.BlockIO}}' "$name"
     exit 0
   fi
   sleep 1
