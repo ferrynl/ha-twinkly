@@ -1,6 +1,27 @@
-## Wijziging
+## Summary
+Describe the change and its purpose.
 
-## Testdekking
+## Tracking
+Related issue(s): #
 
-- [ ] Nieuwe of gewijzigde functies hebben een regressietest.
-- [ ] Bij wijziging van installatie of gebruik zijn GitHub en de Home Assistant-handleiding bijgewerkt.
+## Evidence
+Link CI runs, scan reports and test results. Mark non-applicable checks with a reason; missing evidence is not a pass.
+
+## Release quality checklist
+- [ ] Functional and regression tests
+- [ ] Security scans and dependency triage
+- [ ] Secret and source security checks
+- [ ] Privacy and access control review
+- [ ] Migration, backup, restore and rollback checks
+- [ ] Resource usage and image size review
+- [ ] Exact runtime image tests on supported architectures
+- [ ] Mobile, accessibility and localization checks
+- [ ] English documentation and changelog
+- [ ] Related tickets updated
+
+## Deployment
+Describe release and rollback plan. Verify appstore synchronization after publication.
+
+## Home Assistant documentation
+- [ ] New or changed behavior has regression tests.
+- [ ] Installation and usage changes are reflected in the GitHub and Home Assistant guides.
