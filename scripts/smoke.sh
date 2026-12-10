@@ -47,7 +47,24 @@ for _ in $(seq 1 30); do
     ended_ns=$(date +%s%N)
     echo "Startup duration (ms): $(( (ended_ns-started_ns)/1000000 ))"
     docker image inspect "$image" --format 'Image size (bytes): {{.Size}}'
-    docker stats --no-stream --format 'Runtime sample: CPU={{.CPUPerc}} Memory={{.MemUsage}} Network={{.NetIO}} BlockIO={{.BlockIO}}' "$name"
+    export STARTUP_MS="$(( (ended_ns-started_ns)/1000000 ))"
+    export IMAGE_BYTES="$(docker image inspect "$image" --format '{{.Size}}')"
+    samples=$(mktemp)
+    for i in $(seq 1 5); do
+      docker stats --no-stream --format '{{json .}}' "$name" >> "$samples"
+      sleep 1
+    done
+    python3 - "$samples" <<'PY'
+import json, os, sys
+fields = ("CPUPerc", "MemUsage", "MemPerc", "NetIO", "BlockIO", "PIDs")
+with open(sys.argv[1]) as source:
+    samples = [{key: row[key] for key in fields} for row in map(json.loads, source)]
+with open("performance.json", "w") as out:
+    json.dump(dict(schema=1, startup_ms=int(os.environ["STARTUP_MS"]),
+                   image_bytes=int(os.environ["IMAGE_BYTES"]), samples=samples,
+                   scope="native CI, post-smoke idle samples"), out, indent=2)
+PY
+    rm -f "$samples"
     exit 0
   fi
   sleep 1
