@@ -1,6 +1,6 @@
 name: Christmas Control Center
 slug: twinkly_kerst
-version: "2.0.2"
+version: "2.0.3"
 image: ghcr.io/ferrynl/christmas-control-center-{arch}
 description: Lokale bediening en lichtshows voor Twinkly, Philips Hue en Govee.
 url: https://github.com/ferrynl/ha-twinkly

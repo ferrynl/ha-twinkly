@@ -1,3 +1,9 @@
+## 2.0.3
+
+- Upgrade zeroconf to address reported fixable vulnerabilities.
+- Remove pip and ensurepip from the final runtime after dependency installation and tests.
+- Require vulnerability checks at every severity before image publication.
+
 ## 2.0.2
 
 - Download vooraf gebouwde en geteste AMD64- en ARM64-containers voor de stabiele app; geen lokale Docker-build meer.

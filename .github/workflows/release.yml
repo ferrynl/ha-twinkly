@@ -75,7 +75,7 @@ jobs:
         with:
           version: 'v0.77.0'
           image-ref: christmas-native:test
-          severity: HIGH,CRITICAL
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: '1'
       - name: Publish and verify public image

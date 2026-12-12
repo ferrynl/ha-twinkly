@@ -30,4 +30,4 @@ typing-extensions==4.15.0 ; python_version < "3.13"
 urllib3==2.8.0
 xled==0.7.0
 yarl==1.25.1
-zeroconf==0.148.0
+zeroconf==0.149.16

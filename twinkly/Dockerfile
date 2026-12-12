@@ -15,7 +15,11 @@ RUN python matrix_gifs/generate.py
 COPY modules ./modules
 COPY security_center ./security_center
 COPY test_*.py ./
-RUN python -m py_compile app.py test_dashboard.py && python -m unittest discover -v
+RUN python -m py_compile app.py test_dashboard.py && python -m unittest discover -v \
+    && python -c "from importlib.metadata import version; assert version('zeroconf') == '0.149.16'" \
+    && python -m pip uninstall -y pip \
+    && rm -rf /usr/local/lib/python3.12/ensurepip \
+    && python -c "import importlib.util; assert importlib.util.find_spec('pip') is None; assert importlib.util.find_spec('ensurepip') is None"
 # The Supervisor mounts /data over the image filesystem, with existing files
 # owned by root. The entrypoint fixes their ownership before starting the app.
 RUN groupadd --gid 10001 twinkly \
