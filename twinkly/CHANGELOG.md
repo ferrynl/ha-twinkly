@@ -1,3 +1,7 @@
+## 2.0.4
+
+- Werk de 13 Python-pakketten bij die Security Center meldt, waaronder Hue Entertainment, Zeroconf en de TLS-bibliotheken.
+
 ## 2.0.3
 
 - Upgrade zeroconf to address reported fixable vulnerabilities.

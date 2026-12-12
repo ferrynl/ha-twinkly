@@ -16,7 +16,7 @@ COPY modules ./modules
 COPY security_center ./security_center
 COPY test_*.py ./
 RUN python -m py_compile app.py test_dashboard.py && python -m unittest discover -v \
-    && python -c "from importlib.metadata import version; assert version('zeroconf') == '0.149.16'" \
+    && python -c "from importlib.metadata import version; assert version('zeroconf') == '0.154.1'" \
     && python -m pip uninstall -y pip \
     && rm -rf /usr/local/lib/python3.12/ensurepip \
     && python -c "import importlib.util; assert importlib.util.find_spec('pip') is None; assert importlib.util.find_spec('ensurepip') is None"
