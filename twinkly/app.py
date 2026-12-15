@@ -968,13 +968,24 @@ class Controller:
 
     async def physical_test(self, request):
         data = await request.json()
-        if not isinstance(data, dict) or not isinstance(data.get("group"), str):
+        if not isinstance(data, dict):
             raise web.HTTPBadRequest()
         kind = data.get("test")
+        single = "device" in data
+        target = data.get("device" if single else "group")
+        if not isinstance(target, str) or single and ("group" in data or kind not in ("identify", "stop")):
+            raise web.HTTPBadRequest()
         if kind not in ("identify","rgb","led","rainbow","horizontal","vertical","stop"):
             raise web.HTTPBadRequest()
         async with self.edit:
-            group = self.display_groups().get(data["group"])
+            if single:
+                if target not in self.devices:
+                    raise web.HTTPNotFound()
+                if kind != "stop" and self.devices[target].offline:
+                    raise web.HTTPConflict()
+                group = {"members": [target]}
+            else:
+                group = self.display_groups().get(target)
             if not group:
                 raise web.HTTPNotFound()
             keys = [k for k in group["members"] if k in self.devices]
@@ -983,7 +994,7 @@ class Controller:
                     self.physical_tests.pop(k,None)
                 return web.json_response({"ok":True})
             if any(k in self.patterns or k in self.music or k in self.sequence_devices or self.devices[k].restore is not None for k in keys):
-                return self.group_conflict(data["group"], kind, "Stop active music, effects and sequences first.")
+                return self.group_conflict(target, kind, "Stop active music, effects and sequences first.")
             mode = group.get("mode","sync")
             if kind in ("identify","rgb"):
                 coordinates = {k: [(0,0,0)]*self.devices[k].row["leds"] for k in keys}
@@ -997,13 +1008,13 @@ class Controller:
                         coordinates = {k:self.group_coordinates(k,keys,mode) for k in keys}
                 except ValueError as exc:
                     if kind != "led":
-                        return self.group_conflict(data["group"], kind, exc)
-                    LOG.warning("group=%s operation=led using controller order: %s", data["group"], exc)
+                        return self.group_conflict(target, kind, exc)
+                    LOG.warning("group=%s operation=led using controller order: %s", target, exc)
                     coordinates = {k: range(self.devices[k].row["leds"]) for k in keys}
             start = time.monotonic()
             for index,k in enumerate(keys):
                 self.physical_tests[k] = (kind,index,coordinates[k],start)
-            LOG.info("physical test group=%s type=%s members=%s duration=15s",data["group"],kind,keys)
+            LOG.info("physical test group=%s type=%s members=%s duration=15s",target,kind,keys)
             return web.json_response({"ok":True,"duration":15})
 
     async def group_layout(self, request):

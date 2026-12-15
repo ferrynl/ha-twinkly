@@ -17,7 +17,39 @@ on:
 permissions:
   contents: read
 jobs:
+  quality:
+    permissions:
+      contents: read
+      pull-requests: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: 'false'
+          GITLEAKS_ENABLE_COMMENTS: 'false'
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - run: |
+          pipx run --spec bandit==1.8.6 bandit -r twinkly/modules twinkly/app.py -lll
+          pipx run --spec semgrep==1.189.0 semgrep scan --disable-version-check --config .github/semgrep.yml --severity ERROR --metrics off --error twinkly/modules twinkly/app.py
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock @playwright/test@1.56.1
+      - run: |
+          export TWINKLY_TEST_CHROME="$(command -v google-chrome)"
+          python -m http.server 8765 --bind 127.0.0.1 --directory twinkly &
+          node --test twinkly/test_network_map.cjs
+          npx playwright test twinkly/studio.spec.cjs --workers=1
   tests:
+    needs: quality
     name: Twinkly-tests (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -26,15 +58,46 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
       - run: python -m pip install PyYAML==6.0.2
+      - name: Record the tested version
+        id: release
+        run: |
+          version=$(python -c 'import yaml; print(yaml.safe_load(open("twinkly/config.yaml"))["version"])')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Controleer de releasevelden en test de app
         run: python scripts/check_release.py
+      - name: Scan both tested variants and produce SBOMs
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
+        with:
+          version: 'v0.77.0'
+          image-ref: twinkly-smoke-18489
+          skip-setup-trivy: 'false'
+          format: cyclonedx
+          output: stable.cdx.json
+      - name: Check both images for fixable vulnerabilities
+        run: |
+          trivy image --format cyclonedx --output beta.cdx.json twinkly-smoke-18491
+          failed=0
+          for port in 18489 18491; do
+            trivy image --scanners vuln --ignore-unfixed --exit-code 1 --format json --output "$port.json" "twinkly-smoke-$port" || failed=1
+          done
+          exit "$failed"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: container-review-${{ steps.release.outputs.version }}-${{ github.sha }}-${{ runner.arch }}
+          path: |
+            *.cdx.json
+            18489.json
+            18491.json
+    # Image release runs only after both native test jobs succeed.
   images:
     needs: tests
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.channel == 'stable'))
@@ -52,10 +115,10 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
       - name: Read version
@@ -71,7 +134,7 @@ jobs:
       - name: Test the exact container
         run: bash scripts/smoke.sh "$RUNNER_TEMP/stable" 18489 christmas-native:test
       - name: Security scan
-        uses: aquasecurity/trivy-action@0.35.0
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
         with:
           version: 'v0.77.0'
           image-ref: christmas-native:test
@@ -102,10 +165,10 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
       - run: python -m pip install PyYAML==6.0.2

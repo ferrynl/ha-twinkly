@@ -9,7 +9,7 @@ for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
   await expect(page).toHaveTitle('Christmas Control Center');
   await expect(page.locator('h1')).toHaveAttribute('aria-label','Christmas Control Center');
   await expect(page.locator('#lighting-panel')).toBeVisible();
-  await expect(page.getByRole('heading',{name:'Lichtmengtafel'})).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Lichtmengtafel'})).toBeVisible();
   expect(await page.locator('.workspace-nav a').evaluateAll(links => links.map(link => link.id))).toEqual([
    'nav-home','nav-house','nav-control','nav-hue','nav-govee','nav-tests','nav-network','nav-shows','nav-google','nav-settings',
   ]);
@@ -38,7 +38,7 @@ for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
   await page.locator('#nav-settings').click();
   for(const lang of ['en','es','de','nl']) await page.locator('#language').selectOption(lang);
   await page.locator('#nav-control').click();
-  await page.screenshot({path:'test-results/studio-'+viewport.width+'.png',fullPage:true,animations:'disabled'});
+  await page.screenshot({path:test.info().outputPath('studio-'+viewport.width+'.png'),fullPage:true,animations:'disabled'});
  });
 }
 
@@ -539,6 +539,11 @@ test('a saved mixed show with Music Assistant keeps playing after leaving Showbo
  await builder.getByRole('button',{name:'Stap toevoegen'}).click();
  await builder.getByRole('button',{name:'Stap toevoegen'}).click();
  const steps = builder.locator('.lighting-show-step');
+ await expect(builder.locator('.show-duration')).toHaveText('0:06');
+ await steps.first().getByRole('button',{name:'Stap kopiëren'}).click();
+ await expect(builder.locator('.show-tracks button')).toHaveCount(3);
+ await steps.last().getByRole('button',{name:'Verwijderen'}).click();
+ await expect(builder.locator('.show-tracks button').last()).toContainText('0:03');
  await steps.nth(1).getByLabel('Groep').selectOption('hall');
  await steps.nth(1).getByRole('button',{name:'Omhoog'}).click();
  await builder.getByRole('button',{name:'Opslaan'}).click();
@@ -710,7 +715,7 @@ test('Mijn Huis shows an existing Twinkly group as a single panel and identifies
  await expect.poll(()=>world.evaluate(element=>element.style.transform)).not.toBe(before);
  await scene.focus();
  await scene.press('ArrowUp');
- await expect.poll(()=>world.evaluate(element=>element.style.transform)).toContain('rotateX(-27deg)');
+ await expect.poll(()=>world.evaluate(element=>element.style.transform)).toContain('rotateX(-46deg)');
 });
 
 test('Security Center shows runtime inventory, release links and local checks', async ({page}) => {
@@ -1030,6 +1035,7 @@ test('Mijn Huis joins 5 m walls and moves and resizes a light on another wall in
  const light = {id:'strip',name:'Lichtstrip',provider:'hue',capabilities:{},state:{},status:'online'};
  const walls = ['default','right','back','left'].map((id,slot) => ({
   id,name:id,slot,revision:id,photo_version:null,dimensions:{width_m:5,height_m:2.5},
+  placement:id === 'right' ? {x_m:3.5,z_m:.5,angle:85} : null,
   points:id === 'back' ? [[light.id,[50,50,16,3,25]]] : [],
  }));
  const updates = [];
@@ -1055,12 +1061,18 @@ test('Mijn Huis joins 5 m walls and moves and resizes a light on another wall in
  await open.click();
  const plan = page.locator('.house-3d');
  const floor = plan.locator('.house-3d-floor:not(.house-3d-ceiling)');
+ await plan.getByLabel('Wanden automatisch uitlijnen').check();
  await expect(plan.locator('.house-3d-ceiling')).toBeHidden();
  await plan.getByLabel('Plafond tonen').check();
  await expect(plan.locator('.house-3d-ceiling')).toBeVisible();
  await plan.getByLabel('Plafond tonen').uncheck();
  await expect(floor).toHaveCSS('width','325px');
  await expect(floor).toHaveCSS('height','325px');
+ await plan.getByRole('button',{name:'Bovenaanzicht'}).click();
+ const topView = await floor.boundingBox();
+ expect(topView.width).toBeGreaterThan(240);
+ expect(Math.abs(topView.width - topView.height)).toBeLessThan(1);
+ await plan.getByRole('button',{name:'Beginstand'}).click();
  const faces = plan.locator('.house-3d-wall');
  await expect(faces).toHaveCount(4);
  for (const face of await faces.all()) {
@@ -1069,7 +1081,9 @@ test('Mijn Huis joins 5 m walls and moves and resizes a light on another wall in
   await expect(face).toHaveAttribute('style',/translateZ\(162\.5px\)/);
  }
  const back = plan.locator('.house-3d-wall[data-wall="back"]');
+ await expect(back).toHaveClass(/house-3d-reverse/);
  const lamp = plan.locator('.house-3d-light[data-wall="back"]');
+ await expect(back.locator('.house-3d-light')).toHaveCount(1);
  const marker = lamp.locator('.house-3d-lamp-button');
  await marker.scrollIntoViewIfNeeded();
  const center = await marker.boundingBox();
@@ -1413,4 +1427,51 @@ test('all main pages fit a narrow viewport and main spans a wide viewport', asyn
  }
  await page.setViewportSize({width:2400,height:1000});
  await expect.poll(() => page.locator('main').evaluate(main => main.getBoundingClientRect().width)).toBe(2400);
+});
+
+test('Mijn Huis calibrates a mobile wall and previews a room rainbow without sending commands', async ({page}) => {
+ await page.setViewportSize({width:390,height:844});
+ const id='["hue","bridge","bulb"]';
+ const light={id,provider:'hue',name:'Lamp',status:'online',capabilities:{rgb:true},state:{on:true}};
+ const layout={revision:'first',photo_version:'photo',dimensions:{width_m:4,height_m:2},points:[]};
+ const writes=[];
+ await page.route('**/lighting', route => route.fulfill({json:{lights:[light],groups:{},scenes:{},connections:{}}}));
+ await page.route('**/lighting/projects/photo?*', route => route.fulfill({contentType:'image/svg+xml',
+  body:'<svg xmlns="http://www.w3.org/2000/svg" width="480" height="240"></svg>'}));
+ await page.route('**/lighting/projects', route => {
+  if(route.request().method()==='POST'){
+   const body=route.request().postDataJSON();
+   writes.push(body.action);
+   if(body.action==='calibrate'){
+    expect(body.corners).toHaveLength(4);
+    Object.assign(layout,{revision:'new',photo_version:'crop'});
+   } else if(body.action==='layout'){
+    Object.assign(layout,{revision:String(writes.length),points:body.points});
+   }
+  }
+  return route.fulfill({json:{shows:[],layout,room_revision:'room',room_points:layout.points.map(([key])=>[key,[50,50,100,0]]),playback:{state:'idle'}}});
+ });
+ await page.goto('http://127.0.0.1:8765/index.html#mijn-huis');
+ await page.getByRole('button',{name:'Foto rechtzetten'}).click();
+ const photo=page.locator('.house-room-photo');
+ for(const [x,y] of [[10,10],[210,10],[210,100],[10,100]]) await photo.click({position:{x,y}});
+ await expect(page.locator('.house-corner')).toHaveCount(4);
+ await page.locator('#house-page').getByRole('button',{name:'Opslaan',exact:true}).click();
+ await expect(photo).toHaveAttribute('src',/v=crop/);
+ await page.locator('.house-lamp-choice').first().click();
+ await photo.click({position:{x:120,y:65}});
+ const precision=page.locator('.house-precision');
+ await precision.getByRole('button',{name:'+90°'}).click();
+ await precision.getByLabel('X (%)').fill('40');
+ await precision.getByRole('button',{name:'Opslaan'}).click();
+ await expect.poll(()=>layout.points[0]?.[1][4]).toBe(90);
+ expect(layout.points[0][1][0]).toBe(40);
+ const effect=page.locator('.house-effects');
+ await effect.getByLabel('Hele kamer inclusief plafond').check();
+ await effect.getByLabel('Richting').selectOption('back');
+ await effect.getByLabel('Effect',{exact:true}).selectOption('rainbow');
+ await effect.getByLabel('Volgorde tonen').check();
+ await expect(page.locator('.house-marker')).toHaveAttribute('data-order','1');
+ expect(writes).toEqual(['calibrate','layout','layout']);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

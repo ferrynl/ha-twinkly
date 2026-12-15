@@ -1,3 +1,11 @@
+## 2.0.5
+
+- Refresh the light mixer with a horizontal master fader, colour-coded brand channels and scene details on desktop and mobile.
+- Mijn Huis ondersteunt vierpuntskalibratie, wandindelingen importeren en exporteren, nauwkeurige plaatsing en tijdcorrectie per lamp. Bekijk kamers van boven en lijn wanden automatisch uit.
+- Speel kleurverlopen en regenboogpatronen af over wanden en plafond. Controleer de stappen van een show op de tijdlijn en kopieer stappen.
+- Houd de muziekklok aan tijdens het verzenden van opdrachten. Isoleer fouten van Hue Bridges en herken herhaald ontbrekende Govee LAN-antwoorden.
+- Werk de 13 pakketten uit het voorstel voor 2.0.4 bij en voer de containercontrole zonder rootrechten uit.
+
 ## 2.0.3
 
 - Upgrade zeroconf to address reported fixable vulnerabilities.

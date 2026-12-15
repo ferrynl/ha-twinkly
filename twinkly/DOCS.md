@@ -132,3 +132,18 @@ Gebruik bij `room` exact de kamernaam uit Christmas Control Center. Start het sc
 De show draait in de add-on en gebruikt de gekoppelde Twinkly-groepen en beschikbare kleurverlichting in de gekozen kamer. De initiële blackout en beide veegbewegingen wijzigen de lampen in die kamer. Het logboek toont wanneer een verkeerde kamernaam of een al actieve show de start verhindert.
 
 Open **Google Home** in het menu voor een kopieerbaar script. Kies **Eigen opgeslagen show** om een show uit Show Studio met een eigen gesproken starter te starten.
+
+## Mijn Huis en Showbouwer in 2.0.5
+
+1. Geef een wand een breedte en hoogte. Kies een foto en gebruik **Foto rechtzetten** vóór het plaatsen van lampen. Wijs linksboven, rechtsboven, rechtsonder en linksonder aan. Na opslaan vervangt de uitsnede de foto. Bewaar het origineel zelf. De app bewaart een kleine JPEG zonder EXIF op de eigen installatie.
+2. Sleep lampen naar de wand. Selecteer een lamp en stel X en Y in procenten, de hoek en de tijdcorrectie in. Een correctie van 100 ms laat de app een trage lamp 100 ms eerder aansturen ten opzichte van de andere lampen. Test de werkelijke reactie op locatie.
+3. **Wandindeling** exporteert een JSON-bestand met versie 1, afmetingen, apparaat-ID’s, beschikbare model- en firmwaregegevens en posities. De foto, inloggegevens en individuele LED-kaarten blijven buiten de export. Importeren vervangt de plaatsingen op de geselecteerde wand. Controleer of de apparaat-ID’s overeenkomen.
+4. Gebruik de 3D-weergave om vloer- en plafondlampen te plaatsen. Bovenaanzicht en automatisch uitlijnen wijzigen de opgeslagen vrije wandposities niet. De kamereffecten gebruiken de opgeslagen posities. Plaats elke lamp maar één keer per kamer. Bij duplicaten gaat de eerste wand voor.
+5. Met **Hele kamer inclusief plafond en vloer** lopen effecten ook van voor naar achter. Controleer de volgorde vóór het afspelen. Alleen ingeschakelde, bereikbare RGB-lampen en geschikte groepsleden doen mee. Bij ruimtelijke effecten is een lamp of groep één kleurpunt. De Twinkly-kaart toont de LED-indeling waar die beschikbaar is.
+6. In de Showbouwer spring je via de tijdlijn direct naar een stap. Kopieer een stap voor herhaling, kies de kamer en scène en stel de duur in. De tijden zijn geplande startmomenten. Music Assistant en de lampen kunnen een eigen vertraging hebben.
+
+### Verbindingen testen
+
+- **Hue** gebruikt de lokale Bridge. Controleer de certificaatvingerafdruk, koppel met de fysieke knop en test per Bridge een lamp. Voor realtime muziek is een geschikte Entertainment-ruimte nodig.
+- **Govee LAN** toont alleen bediening die het apparaat via een statusantwoord meldt. Drie opeenvolgende onbeantwoorde controles geven ‘Niet bereikbaar’. Een nieuw antwoord herstelt de status. Een verzonden UDP-opdracht blijft onbevestigd.
+- **Govee Cloud** is optioneel. Scènes en segmenten hangen af van de door het model gemelde mogelijkheden. De app streamt geen muziek via de cloud. Controleer per model de LAN-bediening en test het herstel van de oude toestand na een lichttest.

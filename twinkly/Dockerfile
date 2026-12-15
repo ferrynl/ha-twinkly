@@ -16,7 +16,7 @@ COPY modules ./modules
 COPY security_center ./security_center
 COPY test_*.py ./
 RUN python -m py_compile app.py test_dashboard.py && python -m unittest discover -v \
-    && python -c "from importlib.metadata import version; assert version('zeroconf') == '0.149.16'" \
+    && python -c "from importlib.metadata import version; assert version('zeroconf') == '0.154.1'" \
     && python -m pip uninstall -y pip \
     && rm -rf /usr/local/lib/python3.12/ensurepip \
     && python -c "import importlib.util; assert importlib.util.find_spec('pip') is None; assert importlib.util.find_spec('ensurepip') is None"
@@ -27,7 +27,7 @@ RUN groupadd --gid 10001 twinkly \
 COPY run.sh ./
 ENTRYPOINT ["/bin/sh", "/app/run.sh"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-    CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ.get('TWINKLY_HTTP_PORT', '18489') + '/healthz', timeout=3).close()"]
+    CMD ["/usr/bin/setpriv", "--reuid=10001", "--regid=10001", "--clear-groups", "--inh-caps=-all", "--ambient-caps=-all", "--no-new-privs", "--", "python", "-c", "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ.get('TWINKLY_HTTP_PORT', '18489') + '/healthz', timeout=3).close()"]
 CMD ["python", "-u", "/app/app.py"]
 
 ENV TWINKLY_HTTP_PORT=18489 TWINKLY_DDP_PORT=18490

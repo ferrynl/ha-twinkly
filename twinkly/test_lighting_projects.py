@@ -11,7 +11,7 @@ from aiohttp import ClientSession, WSMsgType, web
 from aiohttp.test_utils import TestClient, TestServer
 from PIL import Image
 
-from modules.lighting_projects import install, spatial_steps
+from modules.lighting_projects import Playback, install, room_points, spatial_steps
 from modules.provider_store import ProviderStore
 
 GROUP = "1" * 32
@@ -120,6 +120,82 @@ class LightingProjectsTest(unittest.IsolatedAsyncioTestCase):
         exif[270] = "Private photo metadata"
         Image.new("RGB", (20, 10), color).save(out, "JPEG", exif=exif)
         return base64.b64encode(out.getvalue()).decode("ascii")
+
+    async def test_calibration_validates_corners_and_preserves_privacy(self):
+        saved = await self.change("layout", revision=None, photo=self.image(), points=[])
+        layout = (await saved.json())["layout"]
+        result = await self.change("wall_dimensions", revision=layout["revision"], width_m=4, height_m=3)
+        revision = (await result.json())["layout"]["revision"]
+        corners = [[10, 5], [90, 10], [100, 95], [0, 100]]
+        for invalid in [corners[:3], corners[::-1], [corners[0]] * 4, [[-1, 0], *corners[1:]]]:
+            self.assertEqual((await self.change("calibrate", revision=revision, corners=invalid)).status, 400)
+        result = await self.change("calibrate", revision=revision, corners=corners)
+        self.assertEqual(result.status, 200)
+        self.assertEqual((await self.change("calibrate", revision=revision, corners=corners)).status, 409)
+        photo = await self.client.get("/lighting/projects/photo")
+        with Image.open(BytesIO(await photo.read())) as image:
+            self.assertEqual(image.size, (20, 15))
+            self.assertFalse(image.getexif())
+
+    async def test_import_version_and_room_revision(self):
+        args = dict(revision=None, dimensions={"width_m": 4, "height_m": 2}, points=[POINT])
+        self.assertEqual((await self.change("layout", mapping_version=2, **args)).status, 400)
+        result = await self.change("layout", mapping_version=1, **args)
+        data = await result.json()
+        self.assertEqual(data["room_points"], [[POINT[0], [50, 75, 100, 0]]])
+        result = await self.change("spatial", revision=data["layout"]["revision"], room_revision="stale",
+                                   color=[255, 0, 0], direction="right", delay=250)
+        self.assertEqual(result.status, 409)
+
+    async def test_floor_and_ceiling_keep_separate_coordinates(self):
+        url = "/lighting/projects/overview"
+        snapshot = await (await self.client.get(url)).json()
+        for surface, light in (("floor", POINT[0]), ("ceiling", '["twinkly","ceiling"]')):
+            result = await self.client.post(url + "/" + surface, json={
+                "revision": snapshot["revision"], "room": 0, "light": light, "point": [10, 25]})
+            self.assertEqual(result.status, 200)
+            snapshot = await result.json()
+        data = await (await self.client.get("/lighting/projects")).json()
+        points = dict(data["room_points"])
+        self.assertEqual(points[POINT[0]], [10, 100, 25, 0])
+        self.assertEqual(points[light], [10, 0, 25, 0])
+
+    def test_adjacent_walls_ceiling_and_custom_rotation(self):
+        wall = {"points": [["a", [100, 0]]], "dimensions": {"width_m": 4, "height_m": 2}}
+        data = {"layout": wall, "walls": {"side": {**wall, "points": [["b", [0, 0]]]}},
+                "ceiling_lights": {"0": [["c", [100, 100]]]},
+                "plan_slots": {"default": 0, "side": 1}}
+        points = dict(room_points(data, "default"))
+        self.assertEqual(points["a"], points["b"])
+        self.assertEqual(points["a"], points["c"])
+        data["wall_placements"] = {"side": {"x_m": 0, "z_m": 0, "angle": -90}}
+        self.assertEqual(dict(room_points(data, "side"))["b"], [50, 0, 0, 0])
+
+    async def test_rainbow_skips_unavailable_and_keeps_spatial_colors(self):
+        keys = ['["twinkly","a"]', '["twinkly","b"]', '["twinkly","c"]']
+        lights = {key: {"status": "online", "capabilities": {"rgb": True}, "state": {"on": True}}
+                  for key in keys}
+        lights[keys[1]]["status"] = "unavailable"
+        self.lighting.lights = AsyncMock(return_value=(lights, {}))
+        self.lighting.send_spatial_color = AsyncMock(return_value="accepted")
+        player = Playback(self.lighting)
+        player.start_spatial([(key, [100 - i * 50, 50]) for i, key in enumerate(keys)],
+                             "right", [1, 1, 1], 250, effect="rainbow")
+        await player.task
+        self.assertEqual([(call.args[0], call.args[2]) for call in self.lighting.send_spatial_color.await_args_list],
+                         [(keys[2], [255, 0, 0]), (keys[0], [0, 255, 255])])
+
+    async def test_music_cue_time_excludes_command_latency(self):
+        player = Playback(self.lighting)
+        player.status = {"kind": "show", "partial": False, "uncertain": False}
+        player.wait_until_stopped = AsyncMock()
+        async def send(_step):
+            await asyncio.sleep(.03)
+            return {"lamp": {"power": "accepted"}}
+        with patch("modules.lighting_projects.start_show_music", new=AsyncMock()), \
+             patch("modules.lighting_projects.show_music_service", new=AsyncMock()):
+            await player.run([{"seconds": 1}], send, None, {"player": "media_player.test"})
+        self.assertLess(player.wait_until_stopped.await_args.args[0], .99)
 
     async def test_photo_and_shows_persist_with_private_permissions(self):
         saved = await self.change("save", **SHOW)

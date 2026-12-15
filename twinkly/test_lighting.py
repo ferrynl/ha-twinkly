@@ -133,6 +133,20 @@ class LightingTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(patcher.stop)
         return patcher.start()
 
+    async def test_govee_repeated_silence_and_recovery(self):
+        async def status():
+            response = await self.client.get("/lighting")
+            return next(row["status"] for row in (await response.json())["lights"] if row["id"] == self.silent)
+
+        self.assertEqual(await status(), "unknown")
+        self.govee_statuses.side_effect = OSError()
+        self.assertEqual(await status(), "unknown")
+        self.govee_statuses.side_effect = None
+        self.assertEqual(await status(), "unknown")
+        self.assertEqual(await status(), "unavailable")
+        self.govee_statuses.return_value["192.168.1.4"] = {"onOff": 0}
+        self.assertEqual(await status(), "reported")
+
     async def test_normalized_inventory_and_redaction(self):
         response = await self.client.get("/lighting")
         self.assertNotIn("private_key", await response.text())

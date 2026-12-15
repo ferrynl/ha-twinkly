@@ -37,6 +37,12 @@ class OfflineDeviceTest(unittest.IsolatedAsyncioTestCase):
         server.cleanup_ctx.clear()
         self.client = await self.enterAsyncContext(TestClient(TestServer(server)))
 
+    async def test_identify_individual_twinkly_without_group_command(self):
+        for kind, code in (("rgb", 400), ("identify", 200), ("stop", 200)):
+            response = await self.client.post("/physical-test", json={"device":"wall", "test":kind})
+            self.assertEqual(response.status, code)
+            self.assertEqual("wall" in self.controller.physical_tests, kind == "identify")
+
     async def get_status(self):
         response = await self.client.get("/status")
         self.assertEqual(response.status, 200)

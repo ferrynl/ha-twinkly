@@ -142,6 +142,7 @@
   }
 
   function status(light) {
+    if (light.status === "unavailable") return t(4);
     if (light.provider === "govee") return t(6) + (light.status === "unknown" ? " · " + t(5) : "");
     return t({online: 3, unavailable: 4, unknown: 5}[light.status] ?? 5);
   }
@@ -267,9 +268,14 @@
       else input.addEventListener("change", () => task(input, () => send("brightness", read())));
       if (mixer) {
         input.setAttribute("aria-label", brightnessOnly ? brands[target.provider] + " · " + t(9) : t(9));
-        const label = field(t(9), input);
-        const value = node("output", state.brightness == null ? "–" : input.value + "%");
-        input.addEventListener("input", () => { value.textContent = input.value + "%"; });
+        const label = field(brightnessOnly ? "" : t(9), input);
+        const value = node("output", "–");
+        const showLevel = () => {
+          input.style.setProperty("--level", input.value + "%");
+          value.textContent = input.value + "%";
+        };
+        if (state.brightness != null) showLevel();
+        input.addEventListener("input", showLevel);
         label.classList.add("mixer-fader");
         label.append(value);
         row.append(label);
@@ -350,6 +356,8 @@
     mark.setAttribute("aria-hidden", "true");
     const title = node("div");
     title.append(node("p", brands[light.provider], "lighting-brand"), node("h3", light.name));
+    const details = [light.model !== light.name && light.model, light.firmware].filter(Boolean);
+    if (details.length) title.append(node("small", details.join(" · ")));
     head.append(mark, title);
     card.append(head, node("p", status(light), "lighting-state"));
     controls(card, [light], {id: light.id}, light.state);
@@ -554,6 +562,11 @@
         }).join(" / ");
         await refresh(false);
       }, activeScene === id);
+      apply.setAttribute("aria-label", scene.name);
+      const description = node("small", options.slice(0, scene.brightness == null ? 2 : 3).join(" · "));
+      description.id = "scene-details-" + id;
+      apply.setAttribute("aria-describedby", description.id);
+      apply.append(description);
       apply.disabled = !group;
       apply.title = applyLabel + " · " + options.join(" · ");
       if (scene.color) card.style.setProperty("--pad-accent", stateColor(scene.color));
@@ -1245,7 +1258,7 @@
     add.disabled = !data;
     const demoLabel = ({nl:"Demo lichtshow", en:"Demo light show", de:"Demo-Lichtshow", es:"Demostración de luces"})[el("language").value] || "Demo light show";
     tools.append(mixerButton(t(2), "refresh", () => refresh()), add, mixerButton(demoLabel, "demo-show", demoShow));
-    header.append(brandBar, tools);
+    header.append(node("h2", h(0)), brandBar, tools);
     mixer.append(header);
     if (!data) {
       mixer.append(node("p", pending ? t(36) : t(32), "mixer-empty"));
@@ -1299,6 +1312,7 @@
         homeSelection = entry.id;
         render();
       }, entry === selected);
+      if (entry.target.id) pick.dataset.brand = entry.lights[0].provider;
       if (entry.detail) pick.append(node("small", entry.detail));
       row.append(pick);
       if (entry.editable) {
@@ -1336,6 +1350,7 @@
       for (const [provider, name] of Object.entries(brands)) {
         const lights = selected.lights.filter(light => light.provider === provider && light.capabilities.brightness);
         const channel = node("section");
+        channel.dataset.brand = provider;
         channel.append(node("h4", name));
         if (lights.some(light => light.status !== "unavailable")) {
           controls(channel, lights, {...selected.target, provider}, {}, true, feedback, true);

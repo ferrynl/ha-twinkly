@@ -88,6 +88,8 @@ class Hue:
                     allow_redirects=False) as response:
                     response.raise_for_status()
                     data = await response.json()
+                    if not isinstance(data, dict) or not isinstance(data.get("data"), list):
+                        raise ValueError("Invalid Hue response")
                     if data.get("errors"):
                         raise RuntimeError("Hue rejected request")
                     return data.get("data", [])
@@ -104,7 +106,10 @@ class Hue:
             connectivity = await self.request("GET", "zigbee_connectivity")
         except (ClientError, OSError, TimeoutError, RuntimeError, ValueError):
             connectivity = []
-        return hue_profiles(lights, devices, connectivity)
+        try:
+            return hue_profiles(lights, devices, connectivity)
+        except (AttributeError, KeyError, TypeError) as error:
+            raise ValueError("Invalid Hue inventory") from error
 
     async def control(self, light_id, *, on=None, level=None, color=None, mirek=None):
         if not re.fullmatch(r"[0-9a-fA-F-]{36}",light_id):

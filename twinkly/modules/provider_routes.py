@@ -28,6 +28,8 @@ def install(app, store=None, controller=None, govee_key=None):
     scanners = {"hue": hue_discover, "govee": govee_discover}
     scan_lock = asyncio.Lock()
     govee_models = {}
+    govee_firmware = {}
+    missed_reports = {}
     mutation_lock = asyncio.Lock()
     clients = {}
     lighting = None
@@ -65,6 +67,9 @@ def install(app, store=None, controller=None, govee_key=None):
             try:
                 found = await scanners[provider]()
                 if provider == "govee":
+                    govee_firmware.clear()
+                    govee_firmware.update({(row["device"], row["ip"]): row["wifiSoftVersion"]
+                                           for row in found if "wifiSoftVersion" in row})
                     govee_models.clear()
                     govee_models.update({(row["device"], row["ip"]): row["sku"] for row in found})
                 return web.json_response({"devices": found, "verified": False})
@@ -74,7 +79,7 @@ def install(app, store=None, controller=None, govee_key=None):
     async def read_inventory(provider, *, reports=False):
         records = store.load()[provider]
         if provider == "govee":
-            found = {}
+            found = None
             if reports and records:
                 async with scan_lock:
                     try:
@@ -86,7 +91,16 @@ def install(app, store=None, controller=None, govee_key=None):
                 address = record["address"]
                 row = {"id": identifier, "address": address, "status": "unknown",
                        "sku": govee_models.get((identifier, address)) or record.get("sku")}
-                if address in found:
+                key = (identifier, address)
+                if key in govee_firmware:
+                    row["firmware"] = govee_firmware[key]
+                # A failed local scan tells us nothing about device reachability.
+                if found is not None and address not in found:
+                    missed_reports[key] = min(3, missed_reports.get(key, 0) + 1)
+                    if missed_reports[key] == 3:
+                        row["status"] = "unavailable"
+                elif found is not None:
+                    missed_reports.pop(key, None)
                     row["report"] = found[address]
                     row["status"] = "reported"
                 results.append(row)
@@ -153,6 +167,10 @@ def install(app, store=None, controller=None, govee_key=None):
                 data[provider][identifier] = record
                 store.save(data)
                 clients.pop((provider, identifier), None)
+                if provider == "govee":
+                    for key in list(missed_reports):
+                        if key[0] == identifier:
+                            del missed_reports[key]
                 if lighting is not None:
                     lighting.command_snapshot = None
             return web.json_response({"ok": True})

@@ -90,7 +90,8 @@ class Lighting:
             connections[brand] = [{field: row[field] for field in ("id", "address", "status")} for row in records]
             for row in records:
                 if brand == "govee":
-                    profile = govee_profile({"device": row["id"], "sku": row.get("sku")}, row.get("report"))
+                    profile = govee_profile({"device": row["id"], "sku": row.get("sku"),
+                                              "wifiSoftVersion": row.get("firmware")}, row.get("report"))
                     profiles = [profile]
                 else:
                     profiles = row["lights"]

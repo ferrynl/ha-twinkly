@@ -17,7 +17,11 @@ def parse_scan(data, source):
             return None
         if d.get("ip") != ip:
             return None
-        return {"ip":ip,"device":device,"sku":sku}
+        result = {"ip": ip, "device": device, "sku": sku}
+        firmware = d.get("wifiSoftVersion")
+        if isinstance(firmware, str) and 0 < len(firmware) <= 64 and firmware.isprintable():
+            result["wifiSoftVersion"] = firmware
+        return result
     except (ValueError, TypeError, KeyError, IndexError, UnicodeError):
         return None
 

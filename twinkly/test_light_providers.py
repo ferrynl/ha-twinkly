@@ -28,6 +28,12 @@ class Validation(unittest.TestCase):
         self.assertEqual(json.loads(packet("turn",{"value":1})),{"msg":{"cmd":"turn","data":{"value":1}}})
 
 class Commands(unittest.IsolatedAsyncioTestCase):
+    async def test_malformed_bridge_inventory_is_a_connection_error(self):
+        provider = Hue("192.168.1.10", "key", ssl.create_default_context())
+        provider.request = AsyncMock(side_effect=[[{"id": "a", "owner": "invalid"}], [], []])
+        with self.assertRaisesRegex(ValueError, "Invalid Hue inventory"):
+            await provider.profiles()
+
     async def test_hue(self):
         provider=Hue("192.168.1.10","key",ssl.create_default_context())
         provider.request=AsyncMock()

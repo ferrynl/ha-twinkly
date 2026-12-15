@@ -1,0 +1,26 @@
+rules:
+  - id: verified-provider-connections
+    languages: [python]
+    message: Provider requests must verify the server certificate.
+    severity: ERROR
+    pattern-either:
+      - pattern: $CLIENT.$METHOD(..., ssl=False, ...)
+      - pattern: $CLIENT.$METHOD(..., verify=False, ...)
+  - id: provider-key-logging
+    languages: [python]
+    message: Never send provider credentials to logs.
+    severity: ERROR
+    patterns:
+      - pattern: $LOG.$METHOD(..., $ITEM[$KEY], ...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(debug|info|warning|error|exception|critical|log)$
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: >-
+            ["'](application_key|client_key|govee_api_key|SUPERVISOR_TOKEN)["']
+  - id: no-raw-provider-response
+    languages: [python]
+    severity: ERROR
+    message: Use the public provider inventory without credentials.
+    pattern: web.json_response($STORE.load(), ...)
