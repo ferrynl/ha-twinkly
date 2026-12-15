@@ -630,7 +630,7 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
       name.oninput = () => { draft.name = name.value; };
       const group = dropdown(groups, draft.group);
       group.onchange = () => {
-        const keepOpen = form.querySelector(".holiday-shows").open;
+        const keepOpen = form.querySelector(".holiday-shows")?.open;
         draft.group = group.value;
         renderShows();
         if (keepOpen) showSection.querySelector(".holiday-shows").open = true;
@@ -933,7 +933,7 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
   let treeRoom;
   let treeEditorOpen = false;
   let savingPlan = false;
-  const camera = {yaw: 28, pitch: -34, zoom: null};
+  const camera = {yaw: 28, pitch: -34, zoom: null, x:0, y:0, pan:false};
   let alignWalls = false;
   const planPath = "lighting/projects/overview";
   const roomLabel = (room, names) => names?.[room] || v(12) + " " + (room + 1);
@@ -1208,6 +1208,7 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
         if (!plan.hidden) renderHouse3d(updated);
       };
       if (walls.length && snapshot.revision) floorPlan.append(planPlacement(snapshot, walls, update, true));
+      let syncPosition;
       if (snapshot.revision && ids.length > 1) {
         const [heading, move] = ({
           nl:["Plattegrond van het huis", "Verplaats kamer"], en:["Whole-house plan", "Move room"],
@@ -1221,6 +1222,33 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
         const left = Math.min(...boxes.map(b => b.x_m - b.width / 2)) - 5;
         const top = Math.min(...boxes.map(b => b.z_m - b.depth / 2)) - 5;
         const pixels = 32;
+        const editor = node("form", "", "lighting-controls house-coordinates");
+        const room = dropdown(ids.map(id => [String(id), roomName(id)]), String(floorRoom));
+        const coordinate = () => Object.assign(node("input"), {type:"number", required:true, min:-40, max:40, step:.01});
+        const x = coordinate(), z = coordinate();
+        const tiles = new Map();
+        const focusRoom = () => {
+          const tile = tiles.get(Number(room.value)).button;
+          map.scrollTo(tile.offsetLeft - map.clientWidth / 2, tile.offsetTop - map.clientHeight / 2);
+          tile.focus({preventScroll:true});
+        };
+        syncPosition = id => {
+          const {box} = tiles.get(id);
+          room.value = String(id);
+          x.value = box.x_m;
+          z.value = box.z_m;
+          for (const [key, tile] of tiles) tile.button.setAttribute("aria-pressed", String(key === id));
+        };
+        room.onchange = () => { selectRoom(Number(room.value)); focusRoom(); };
+        const save = node("button", t(8));
+        save.type = "submit";
+        editor.onsubmit = event => {
+          event.preventDefault();
+          tiles.get(Number(room.value)).moveRoom(x.valueAsNumber, z.valueAsNumber);
+        };
+        editor.append(field(v(12), room), field("X (m)", x), field("Z (m)", z),
+          action(({nl:"Centreren",en:"Center",de:"Zentrieren",es:"Centrar"})[language()], focusRoom), save);
+        map.before(editor);
         view.style.width = Math.ceil(pixels * (Math.max(...boxes.map(b => b.x_m + b.width / 2)) - left + 5)) + "px";
         view.style.height = Math.ceil(pixels * (Math.max(...boxes.map(b => b.z_m + b.depth / 2)) - top + 5)) + "px";
         for (const box of boxes) {
@@ -1241,12 +1269,15 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
               else { draw(box.x_m, box.z_m); status.textContent = t(25); }
             } finally { savingPlan = false; }
           };
+          tiles.set(box.id, {box, button, moveRoom});
           const adjusted = (dx, dz) => [box.x_m + dx, box.z_m + dz].map(value => clamp(Math.round(value * 4) / 4, -40, 40));
           button.onkeydown = event => {
             const offset = {ArrowLeft:[-.25,0],ArrowRight:[.25,0],ArrowUp:[0,-.25],ArrowDown:[0,.25]}[event.key];
             if (!offset) return;
             event.preventDefault();
-            moveRoom(...adjusted(...offset));
+            const delta = event.shiftKey ? .05 : .25;
+            moveRoom(...offset.map((value, i) => clamp(Math.round(([box.x_m, box.z_m][i] +
+              Math.sign(value) * delta) * 100) / 100, -40, 40)));
           };
           button.onpointerdown = event => {
             if (!event.isPrimary || event.button !== 0 || gesture || savingPlan) return;
@@ -1274,6 +1305,7 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
       floorPlan.append(areas, lamps);
       function selectRoom(id) {
         floorRoom = id;
+        syncPosition?.(id);
         for (const button of areas.querySelectorAll("[data-room]")) {
           button.setAttribute("aria-pressed", String(Number(button.dataset.room) === id));
         }
@@ -1715,6 +1747,7 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
           face.classList.toggle("house-3d-reverse", facing < 0);
         }
         const scale = Number(zoom.value) / 100 * fit();
+        world.style.translate = camera.x + "px " + camera.y + "px";
         world.style.transform = "rotateX(" + camera.pitch + "deg) rotateY(" + camera.yaw + "deg) scale3d(" + [scale, scale, scale].join(",") + ")";
         positionLights();
       };
@@ -1722,11 +1755,17 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
       let drag;
       scene.onpointerdown = event => {
         if (event.button !== 0 || event.target.closest("button")) return;
-        drag = [event.clientX, event.clientY, camera.yaw, camera.pitch];
+        drag = [event.clientX, event.clientY, camera.yaw, camera.pitch, camera.x, camera.y, camera.pan || event.shiftKey];
         scene.setPointerCapture(event.pointerId);
       };
       scene.onpointermove = event => {
         if (!drag) return;
+        if (drag[6]) {
+          camera.x = drag[4] + event.clientX - drag[0];
+          camera.y = drag[5] + event.clientY - drag[1];
+          rotate();
+          return;
+        }
         camera.yaw = drag[2] + (event.clientX - drag[0]) * .5;
         camera.pitch = drag[3] - (event.clientY - drag[1]) * .5;
         rotate();
@@ -1736,13 +1775,24 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
         const offset = {ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, -12], ArrowDown: [0, 12]}[event.key];
         if (!offset) return;
         event.preventDefault();
-        camera.yaw += offset[0]; camera.pitch += offset[1]; rotate();
+        if (camera.pan || event.shiftKey) {
+          camera.x += offset[0] * 2;
+          camera.y += offset[1] * 2;
+        } else {
+          camera.yaw += offset[0];
+          camera.pitch += offset[1];
+        }
+        rotate();
       };
       const controls = node("div", "", "lighting-controls");
+      const pan = Object.assign(node("input"), {type:"checkbox", checked:camera.pan});
+      pan.onchange = () => { camera.pan = pan.checked; };
+      controls.append(field(({nl:"Beeld verschuiven",en:"Pan view",de:"Ansicht verschieben",es:"Desplazar vista"})[language()], pan));
       if (rooms.length > 1) {
         const roomFilter = dropdown([["", v(17)], ...rooms.map(room => [String(room), roomLabel(room, roomNames)])], planRoom);
         roomFilter.onchange = () => {
           planRoom = roomFilter.value;
+          camera.x = camera.y = 0;
           renderHouse3d(snapshot);
           plan.querySelector(".house-3d-room-filter")?.focus();
         };
@@ -1788,7 +1838,8 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
       }
       controls.append(action(v(4), () => { camera.yaw -= 30; rotate(); }), action(v(5), () => { camera.yaw += 30; rotate(); }),
         field(v(3), zoom), action(v(18), () => {
-          Object.assign(camera, {yaw: 28, pitch: -34, zoom: null});
+          Object.assign(camera, {yaw: 28, pitch: -34, zoom: null, x:0, y:0, pan:false});
+          pan.checked = false;
           zoom.value = initialZoom;
           rotate();
         }));

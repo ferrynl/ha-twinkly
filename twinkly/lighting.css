@@ -641,3 +641,7 @@ main pre { max-inline-size: 100%; overflow: auto; }
 .lighting-diagnostics h3 {grid-column:1/-1;margin:0}
 .lighting-diagnostics article {display:grid;gap:.3rem;align-content:start;padding:.8rem;border:1px solid #879bcc55;border-radius:1rem;overflow-wrap:anywhere}
 .lighting-diagnostics small {color:var(--muted)}
+.house-coordinates {margin-block:.75rem;align-items:end}
+.house-coordinates label {flex:1 1 7rem;min-width:0}
+.house-coordinates :is(select,input) {width:100%;min-width:0}
+.house-room-map-grid .house-room-map-tile[aria-pressed=true] {border-color:#77efd3;background:#245559;z-index:1}

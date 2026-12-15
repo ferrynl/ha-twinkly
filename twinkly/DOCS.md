@@ -173,3 +173,7 @@ Plaats ingeschakelde kleurenlampen op de wand en bekijk de volgorde met **Sneeuw
 Koppel je apparaten eerst via de Matter-integratie van Home Assistant. Vul in de configuratie van de add-on bij `matter_entities` de gewenste entiteiten in, bijvoorbeeld `light.kerstboom,switch.kerstster`. Sla op en herstart de add-on. Laat het veld leeg om Matter uit te schakelen. Controleer de bereikbaarheid per kamer in het Test Center.
 
 Alleen geselecteerde Matter-entiteiten van het type light en switch worden aangestuurd. Dimmen en kleur hangen af van de mogelijkheden van de lamp. Een verzonden opdracht bevestigt geen fysieke verandering. Matter doet niet mee met live muzieksynchronisatie. **Alle lampen** slaat schakelaars over. Een schakelaar in een groep volgt wel de aan- en uitopdrachten van die groep, inclusief scènes en geplande shows. Selecteer alleen decoratie die veilig automatisch kan schakelen.
+
+## Grote plattegronden
+
+Kies bij meerdere kamers in de 2D-plattegrond een kamer om deze te centreren. Stel X en Z in meters in en kies **Opslaan**. Met de pijltjestoetsen op een kamertegel verplaats je die kamer 25 cm per keer. Houd Shift ingedrukt voor 5 cm. In 3D verschuift **Beeld verschuiven** alleen het zicht op je huis. Sleep of gebruik de pijltjestoetsen. **Beginstand** herstelt het oorspronkelijke beeld.

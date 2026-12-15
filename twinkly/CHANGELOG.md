@@ -1,3 +1,7 @@
+## 2.0.9
+
+- Centreer kamers op de plattegrond, stel hun positie in meters in en verschuif het 3D-beeld met muis, aanraking of toetsenbord.
+
 ## 2.0.8
 
 - Voeg Sneeuwgolf en Kerstboomfinale als afzonderlijke stappen toe aan een opgeslagen show.

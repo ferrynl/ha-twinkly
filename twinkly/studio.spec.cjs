@@ -1316,7 +1316,13 @@ test('Mijn Huis remembers room positions on the shared plan and shows them in 3D
  await page.route('**/lighting/projects/overview', route => route.fulfill({json:snapshot}));
  await page.route('**/lighting/projects/overview/room', route => {
   const body = route.request().postDataJSON();
-  expect(body).toEqual({room:1,x_m:6,z_m:1,revision:'initial'});
+  if (snapshot.revision === "updated") {
+   expect(body).toEqual({room:1,x_m:6.25,z_m:1,revision:"updated"});
+   snapshot.room_positions[1].x_m = body.x_m;
+   snapshot.revision = "precise";
+   return route.fulfill({json:snapshot});
+  }
+  expect(body).toEqual({room:1,x_m:6,z_m:1,revision:"initial"});
   snapshot.room_positions = {1:{x_m:6,z_m:1}};
   snapshot.revision = 'updated';
   return route.fulfill({json:snapshot});
@@ -1334,11 +1340,24 @@ test('Mijn Huis remembers room positions on the shared plan and shows them in 3D
  await page.mouse.up();
  await expect.poll(() => snapshot.revision).toBe('updated');
  await expect(tile).toHaveCSS('top','256px');
+ await page.locator(".house-coordinates select").selectOption("1");
+ await expect(page.locator(".house-coordinates").getByLabel("X (m)")).toHaveValue("6");
  await page.reload();
  await open.click();
  await expect(tile).toHaveCSS('top','256px');
+ await page.locator(".house-coordinates select").selectOption("1");
+ await expect(page.locator(".house-coordinates").getByLabel("X (m)")).toHaveValue("6");
  await page.getByRole('button',{name:'3D-weergave',exact:true}).click();
  await expect(page.locator('.house-3d-room').last()).toHaveAttribute('style',/translate3d\(195px, 0px, 32\.5px\)/);
+ const plan = page.locator(".house-3d");
+ await plan.getByLabel("Beeld verschuiven").check();
+ await plan.locator(".house-3d-scene").press("ArrowRight");
+ await expect(plan.locator(".house-3d-world")).toHaveCSS("translate","24px");
+ await plan.getByRole("button",{name:"Beginstand"}).click();
+ await expect(plan.getByLabel("Beeld verschuiven")).not.toBeChecked();
+ await page.locator(".house-coordinates").getByLabel("X (m)").fill("6.25");
+ await page.locator(".house-coordinates button[type=submit]").click();
+ await expect.poll(()=>snapshot.revision).toBe("precise");
 });
 
 test('Mijn Huis places and removes a ceiling light and reloads its saved position', async ({page}) => {
