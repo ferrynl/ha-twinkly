@@ -1560,3 +1560,20 @@ test('Holiday scheduling and Matter room diagnostics on mobile', async ({page}) 
  await page.locator('#nav-tests').click();
  await expect(page.locator('.lighting-diagnostics article').filter({hasText:'Kerstster'})).toHaveCount(2);
 });
+
+test('Showbouwer saves a winter effect as a timed room step', async ({page}) => {
+ const state = {...newProjects(),effects:{hall:['snow','tree']}};
+ const groups = {hall:{name:'Hal',kind:'room',members:[]}};
+ await page.route('**/lighting', route => route.fulfill({json:{lights:[],groups,scenes:{},connections:{}}}));
+ await page.route('**/lighting/projects', mockProjects(state));
+ await page.route('**/lighting/projects/music-players', route => route.fulfill({json:{players:[]}}));
+ await page.goto('http://127.0.0.1:8765/index.html#home');
+ await page.locator('#nav-shows').click();
+ const form = page.locator('.lighting-show-form');
+ await form.getByLabel('Shownaam').fill('Finale');
+ await form.getByRole('button',{name:'Stap toevoegen'}).click();
+ await form.locator('.lighting-show-step select').last().selectOption('tree');
+ await expect(form.locator('.show-track')).toContainText('Kerstboomfinale');
+ await form.getByRole('button',{name:'Opslaan'}).click();
+ await expect.poll(()=>state.shows[0]?.steps).toEqual([{group:'hall',effect:'tree',seconds:3}]);
+});

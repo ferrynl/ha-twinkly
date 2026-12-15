@@ -243,7 +243,8 @@ class Lighting:
         groups = self.store.load_groups()
         return all(
             step.get("group", group) in groups
-            and scenes.get(step["scene"], {}).get("group") == step.get("group", group)
+            and (step.get("effect") in ("snow", "tree") or
+                 scenes.get(step["scene"], {}).get("group") == step.get("group", group))
             for step in show["steps"]
         )
 

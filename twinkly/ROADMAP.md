@@ -12,7 +12,7 @@
 
 ## Kerstshows en Mijn Huis
 - In 2.0.6 kun je in de Showbouwer beginnen met Kerstgloed, Aftellen of Kamerfinale. De sjablonen gebruiken je eigen scènes. De volgende stap is de timing met echte lampen in meerdere kamers testen.
-- In 2.0.7 volgen Sneeuwgolf en Kerstboomfinale de lampen in Mijn Huis. De volgende stap is deze effecten als stap in een opgeslagen show opnemen.
+- In 2.0.7 volgen Sneeuwgolf en Kerstboomfinale de lampen in Mijn Huis. Sinds 2.0.8 kun je beide effecten als stap in een opgeslagen show opnemen.
 - De kalender plant shows en kamerscènes eenmalig, dagelijks of jaarlijks. Test de feestdagenplanning nog met echte apparaten.
 
 ## Nieuwe apparaten en effecten

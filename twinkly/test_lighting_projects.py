@@ -30,6 +30,24 @@ class LightingProjectsTest(unittest.IsolatedAsyncioTestCase):
         self.lighting = SimpleNamespace(store=self.store, valid_show=lambda show: show["group"] == GROUP,
                                         run_scene=AsyncMock(return_value={"light": {"power": "accepted"}}))
         self.client = await self.connect()
+
+    async def test_saved_effect_only_runs_inside_linked_room(self):
+        a, b = '["twinkly","a"]', '["twinkly","b"]'
+        data = {"layout": {"points": [[a, [0, 0]], [b, [50, 20]]]}, "walls": {}, "room_groups": {"0": GROUP}}
+        self.store.save_groups({GROUP: {"name": "Room", "kind": "room", "members": [b]}})
+        lights = {key: {"status": "online", "capabilities": {"rgb": True}, "state": {"on": True}} for key in (a, b)}
+        self.lighting.lights = AsyncMock(return_value=(lights, {}))
+        self.lighting.send_spatial_color = AsyncMock(return_value="accepted")
+        player = Playback(self.lighting, lambda: data)
+        player.wait_until_stopped = AsyncMock()
+        show = dict(SHOW, id=FIRST, steps=[{"effect": "snow", "seconds": 2}, SHOW["steps"][0]])
+        player.start(show)
+        await player.task
+        self.lighting.send_spatial_color.assert_awaited_once_with(b, lights[b], [185, 225, 255], player.stop)
+        self.lighting.run_scene.assert_awaited_once_with(FIRST, GROUP)
+        with self.assertRaises(ValueError):
+            player.start(dict(show, steps=[{"effect": "tree", "seconds": 2}]))
+        self.assertEqual((await self.change("save", **dict(SHOW, steps=show["steps"]))).status, 400)
     async def test_schedule_and_delete_show(self):
         show = (await (await self.change("save", **SHOW)).json())["shows"][0]
         body = dict(kind="show", target=show["id"], date="2099-12-25", time="18:00", repeat="yearly", zone="UTC")

@@ -100,7 +100,12 @@ def show_settings(data):
         seconds = step["seconds"]
         if type(seconds) is not int or not 1 <= seconds <= 300:
             raise ValueError("Invalid hold time")
-        cue = {"scene": identifier(step["scene"]), "seconds": seconds}
+        if "effect" in step:
+            if "scene" in step or step["effect"] not in ("tree", "snow"):
+                raise ValueError("Invalid show effect")
+            cue = {"effect": step["effect"], "seconds": seconds}
+        else:
+            cue = {"scene": identifier(step["scene"]), "seconds": seconds}
         if "group" in step:
             cue["group"] = identifier(step["group"])
         normalized.append(cue)
@@ -205,7 +210,8 @@ async def start_show_music(music):
 
 
 class Playback:
-    def __init__(self, lighting):
+    def __init__(self, lighting, project=None):
+        self.project = project
         self.lighting = lighting
         self.task = None
         self.stop = asyncio.Event()
@@ -215,8 +221,28 @@ class Playback:
         if not self.lighting.valid_show(show):
             raise ValueError("Unavailable scene")
 
+        rooms = effect_rooms(self.project()) if any("effect" in step for step in show["steps"]) else {}
+        for step in show["steps"]:
+            if "effect" in step and step["effect"] not in rooms.get(step.get("group", show["group"]), {}):
+                raise ValueError("Unavailable room effect")
+
         async def apply(step):
-            return await self.lighting.run_scene(step["scene"], step.get("group", show["group"]))
+            group = step.get("group", show["group"])
+            if "effect" not in step:
+                return await self.lighting.run_scene(step["scene"], group)
+            points = rooms[group][step["effect"]]
+            members = set(self.lighting.store.load_groups()[group]["members"])
+            plan, send = self.spatial_actions(points, "right", [255, 255, 255], 250,
+                                               effect=step["effect"], members=members, duration=step["seconds"])
+            start = asyncio.get_running_loop().time()
+            results = {}
+            for command in await plan():
+                due = command.get("due", len(results) * command["seconds"])
+                await self.wait_until_stopped(start + due - asyncio.get_running_loop().time())
+                if self.stop.is_set():
+                    break
+                results.update(await send(command))
+            return results
 
         self.schedule("show", show["steps"], apply, show["id"], music=show.get("music"))
 
@@ -227,6 +253,13 @@ class Playback:
         self.schedule("music", [{"seconds": 12}], apply, music=music)
 
     def start_spatial(self, points, direction, color, delay, end_color=None, effect=None):
+        plan, apply = self.spatial_actions(points, direction, color, delay, end_color, effect)
+        self.schedule("spatial", [], apply, prepare=plan)
+        self.status["effect"] = effect or ("gradient" if end_color is not None else "sweep")
+
+    def spatial_actions(self, points, direction, color, delay, end_color=None, effect=None,
+                        members=None, duration=None):
+        allowed = members
         axis, sign = DIRECTIONS[direction]
         async def plan():
             lights, _ = await self.lighting.lights()
@@ -250,14 +283,15 @@ class Playback:
                 active = {}
                 for member in members:
                     light = lights.get(member)
-                    if (member not in claimed and light and light["status"] != "unavailable"
+                    if ((allowed is None or member in allowed) and member not in claimed and light and light["status"] != "unavailable"
                             and light["capabilities"].get("rgb") and light["state"].get("on") is True):
                         active[member] = light
                 if active:
                     claimed.update(active)
                     eligible.append((key, point))
                     targets[key] = active if key in groups else active[key]
-            steps = spatial_steps(eligible, targets, axis, sign, color, delay, end_color)
+            interval = duration * 1000 / len(eligible) if duration and eligible else delay
+            steps = spatial_steps(eligible, targets, axis, sign, color, interval, end_color)
             if effect in ("tree", "snow"):
                 palette = ((255, 195, 72), (255, 45, 28), (32, 235, 110)) if effect == "tree" else (
                     (185, 225, 255), (255, 255, 255), (113, 181, 255))
@@ -277,8 +311,7 @@ class Playback:
             result = await self.lighting.send_spatial_color(key, step["light"], step["color"], self.stop)
             return {key: {"color": result}}
 
-        self.schedule("spatial", [], apply, prepare=plan)
-        self.status["effect"] = effect or ("gradient" if end_color is not None else "sweep")
+        return plan, apply
 
     def schedule(self, kind, steps, apply, identifier=None, prepare=None, music=None):
         if self.task is not None:
@@ -340,7 +373,7 @@ class Playback:
                 if "due" not in step:
                     # Music continues while devices answer. Do not accumulate network
                     # latency across cues or send a burst to catch up after a stall.
-                    if music_started and self.status["kind"] == "show":
+                    if (music_started and self.status["kind"] == "show") or "effect" in step:
                         due = max(due + step["seconds"], loop.time())
                     else:
                         due = loop.time() + step["seconds"]
@@ -475,6 +508,21 @@ def room_points(data, wall_id):
     return list(points.items())
 
 
+def effect_rooms(data):
+    rooms = {}
+    slots = plan_slots(data)
+    for room, group in data.get("room_groups", {}).items():
+        wall = next((key for key, slot in slots.items() if str(slot // 4) == room), None)
+        if wall is None:
+            continue
+        points = room_points(data, wall)
+        if points:
+            rooms[group] = {"snow": points}
+            if room in data.get("trees", {}):
+                rooms[group]["tree"] = points
+    return rooms
+
+
 def room_revision(points):
     return sha256(json.dumps(points, separators=(",", ":")).encode()).hexdigest()
 
@@ -512,7 +560,7 @@ def install(app, lighting):
     store = lighting.store
     path = store.path.parent / "lighting-projects.json"
     lock = asyncio.Lock()
-    playback = Playback(lighting)
+    playback = Playback(lighting, lambda: state)
     invalid = (ValueError, KeyError, TypeError, OverflowError, UnidentifiedImageError, Image.DecompressionBombError)
     state = None
 
@@ -678,6 +726,7 @@ def install(app, lighting):
         walls.extend({"id": key, "name": wall["name"]} for key, wall in data["walls"].items())
         room = room_points(data, wall_id)
         return web.json_response({
+            "effects": {key: list(options) for key, options in effect_rooms(data).items()},
             "calendar": data.get("calendar", {}),
             "shows": list(data["shows"].values()),
             "walls": walls, "wall_id": wall_id, "room_points": room,
@@ -920,6 +969,10 @@ def install(app, lighting):
                 elif action == "save":
                     show_id = body.get("id")
                     show = show_settings(body)
+                    rooms = effect_rooms(data)
+                    if any("effect" in step and step["effect"] not in rooms.get(step.get("group", show["group"]), {})
+                           for step in show["steps"]):
+                        raise ValueError("Unavailable room effect")
                     if not lighting.valid_show(show):
                         raise ValueError("Unavailable scene")
                     if show_id is None:

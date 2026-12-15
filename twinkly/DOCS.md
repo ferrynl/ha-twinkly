@@ -166,7 +166,7 @@ De add-on bewaart de tijdzone van je browser. Controleer die als je op reis bent
 
 ## Wintereffecten in Mijn Huis
 
-Plaats ingeschakelde kleurenlampen op de wand en bekijk de volgorde met **Sneeuwgolf**. Kies de hele kamer om ook het plafond en de vloer mee te nemen. Plaats een kerstboom in die kamer om **Kerstboomfinale** te kiezen. De dichtstbijzijnde lamp bij de piek begint. Deze effecten speel je rechtstreeks af in Mijn Huis.
+Plaats ingeschakelde kleurenlampen op de wand en bekijk de volgorde met **Sneeuwgolf**. Kies de hele kamer om ook het plafond en de vloer mee te nemen. Plaats een kerstboom in die kamer om **Kerstboomfinale** te kiezen. De dichtstbijzijnde lamp bij de piek begint. Koppel de kamer aan een groep in Mijn Huis. In de Showbouwer kies je daarna bij een stap de kamer, het effect en de duur. Alleen ingeschakelde kleurenlampen uit die groep met een positie in de kamer doen mee. Zet ze eventueel aan met een voorafgaande scène.
 
 ## Matter via Home Assistant
 

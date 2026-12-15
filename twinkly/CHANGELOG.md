@@ -1,3 +1,7 @@
+## 2.0.8
+
+- Voeg Sneeuwgolf en Kerstboomfinale als afzonderlijke stappen toe aan een opgeslagen show.
+
 ## 2.0.7
 
 - Plan shows en kamerscènes eenmalig, dagelijks of jaarlijks met snelkeuzes voor de feestdagen.

@@ -267,13 +267,14 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
     walls = data.walls || walls;
     spatialSection.hidden = false;
     renderWallPicker();
-    const showsChanged = !initialized || JSON.stringify(calendar) !== JSON.stringify(data.calendar || {}) || JSON.stringify(shows) !== JSON.stringify(data.shows);
+    const showsChanged = !initialized || JSON.stringify(effects) !== JSON.stringify(data.effects || {}) || JSON.stringify(calendar) !== JSON.stringify(data.calendar || {}) || JSON.stringify(shows) !== JSON.stringify(data.shows);
     const layoutChanged = !initialized || switched || layout.revision !== data.layout.revision ||
       JSON.stringify(layout.roomPoints) !== JSON.stringify(data.room_points);
     const refreshPlan = initialized && layoutChanged && !plan.hidden && !savingPlan;
     const runningChanged = !initialized || isPlaying() !== ["playing", "stopping"].includes(data.playback.state)
       || playback.state !== data.playback.state;
     initialized = true;
+    effects = data.effects || {};
     calendar = data.calendar || {};
     shows = data.shows;
     if (switched || layout.photoVersion !== data.layout.photo_version) {
@@ -407,7 +408,8 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
   function valid(show) {
     return show.steps.length > 0 && show.steps.every(step => {
       const group = step.group || show.group;
-      return inventory.groups?.[group] && inventory.scenes?.[step.scene]?.group === group;
+      return inventory.groups?.[group] && (step.effect ? effects[group]?.includes(step.effect)
+        : inventory.scenes?.[step.scene]?.group === group);
     });
   }
 
@@ -415,7 +417,8 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
     const track = node("div", "", "show-track");
     let offset = 0;
     steps.forEach((step, index) => {
-      const scene = inventory.scenes?.[step.scene];
+      const scene = step.effect ? {name:winterNames()[Number(step.effect === "tree")],
+        color:step.effect === "tree" ? [255,195,72] : [185,225,255]} : inventory.scenes?.[step.scene];
       const room = inventory.groups?.[step.group || group]?.name;
       const seconds = Number.isFinite(step.seconds) ? clamp(step.seconds, 0, 300) : 0;
       const start = Math.floor(offset / 60) + ":" + String(offset % 60).padStart(2, "0");
@@ -514,7 +517,7 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
     return panel;
   }
 
-  let calendar = {};
+  let calendar = {}, effects = {};
   const calendarWords = () => ({
     nl:["Feestdagen en planning", "Show of scène", "Vanaf", "Tijd", "Herhaling", "Eenmalig", "Dagelijks", "Jaarlijks", "Inplannen", "Nog geen planning", "Verwijder dit startmoment?", "Gestart", "Verzonden", "Deels of onbevestigd", "Mislukt", "Overgeslagen omdat een show speelde", "Uitvoering niet bevestigd", "Sla eerst een show of scène op.", "Kerstavond", "Eerste kerstdag", "Oudejaarsavond"],
     en:["Holidays and schedules", "Show or scene", "From", "Time", "Repeat", "Once", "Daily", "Yearly", "Schedule", "No schedules yet", "Remove this schedule?", "Started", "Sent", "Partial or unconfirmed", "Failed", "Skipped during playback", "Execution unconfirmed", "Save a show or scene first.", "Christmas Eve", "Christmas Day", "New Year's Eve"],
@@ -615,7 +618,7 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
       list.append(card);
     }
 
-    const groups = Object.entries(inventory.groups || {}).filter(([id]) => scenes(id).length)
+    const groups = Object.entries(inventory.groups || {}).filter(([id]) => scenes(id).length || effects[id]?.length)
       .map(([id, group]) => [id, group.name]);
     const form = node("form", "", "lighting-show-form");
     if (groups.length && !isPlaying()) {
@@ -633,7 +636,8 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
         if (keepOpen) showSection.querySelector(".holiday-shows").open = true;
       };
       form.append(node("h3", draft.id ? draft.name : labels[17]), field(t(1), name), field(t(27), group));
-      form.append(holidayTemplates(groups, openDraft));
+      const templateGroups = groups.filter(([id]) => scenes(id).length);
+      if (templateGroups.length) form.append(holidayTemplates(templateGroups, openDraft));
       const music = node("fieldset", "", "lighting-show-music");
       music.append(node("legend", labels[2]), node("p", labels[11]));
       const playerChoices = players.map(item => [item.id, item.name]);
@@ -681,13 +685,23 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
         const target = dropdown(groups, step.group || draft.group, t(27));
         target.setAttribute("aria-label", t(27));
         target.onchange = () => {
+          delete step.effect;
           step.group = target.value;
-          step.scene = scenes(target.value)[0]?.[0] || "";
+          delete step.scene;
+          if (scenes(target.value).length) step.scene = scenes(target.value)[0][0];
+          else step.effect = effects[target.value]?.[0];
           renderShows();
         };
-        const scene = dropdown(scenes(step.group || draft.group), step.scene, t(2));
+        const room = step.group || draft.group;
+        const options = (effects[room] || []).map(key => [key, winterNames()[Number(key === "tree")]]);
+        const scene = dropdown([...scenes(room), ...options], step.effect || step.scene, t(2));
         scene.required = true;
-        scene.onchange = () => { step.scene = scene.value; updateDuration(); };
+        scene.onchange = () => {
+          delete step.scene;
+          delete step.effect;
+          step[effects[room]?.includes(scene.value) ? "effect" : "scene"] = scene.value;
+          updateDuration();
+        };
         const seconds = node("input");
         Object.assign(seconds, {type: "number", min: "1", max: "300", required: true, value: step.seconds});
         seconds.oninput = () => { step.seconds = seconds.valueAsNumber; updateDuration(); };
@@ -696,7 +710,7 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
           [draft.steps[index], draft.steps[next]] = [draft.steps[next], draft.steps[index]];
           renderShows();
         };
-        row.append(node("strong", String(index + 1)), field(t(27), target), field(t(2), scene), field(t(3), seconds),
+        row.append(node("strong", String(index + 1)), field(t(27), target), field(options.length ? t(2) + " / " + g(0) : t(2), scene), field(t(3), seconds),
           action(mappingLabels()[11], () => {
             draft.steps.splice(index + 1, 0, {...step});
             renderShows();
@@ -710,9 +724,9 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
       const submit = node("button", t(8));
       submit.type = "submit";
       controls.append(action(t(4), () => {
-        draft.steps.push({group: draft.group, scene: available[0][0], seconds: 3});
+        draft.steps.push({group: draft.group, seconds: 3, ...(available.length ? {scene:available[0][0]} : {effect:effects[draft.group][0]})});
         renderShows();
-      }, !available.length || draft.steps.length >= maxSteps), submit);
+      }, draft.steps.length >= maxSteps), submit);
       if (draft.id) controls.append(action(t(28), () => {
         draft = {name: "", group: "", steps: []};
         renderShows();
