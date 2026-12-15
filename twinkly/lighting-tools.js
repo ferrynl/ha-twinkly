@@ -267,13 +267,14 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
     walls = data.walls || walls;
     spatialSection.hidden = false;
     renderWallPicker();
-    const showsChanged = !initialized || JSON.stringify(shows) !== JSON.stringify(data.shows);
+    const showsChanged = !initialized || JSON.stringify(calendar) !== JSON.stringify(data.calendar || {}) || JSON.stringify(shows) !== JSON.stringify(data.shows);
     const layoutChanged = !initialized || switched || layout.revision !== data.layout.revision ||
       JSON.stringify(layout.roomPoints) !== JSON.stringify(data.room_points);
     const refreshPlan = initialized && layoutChanged && !plan.hidden && !savingPlan;
     const runningChanged = !initialized || isPlaying() !== ["playing", "stopping"].includes(data.playback.state)
       || playback.state !== data.playback.state;
     initialized = true;
+    calendar = data.calendar || {};
     shows = data.shows;
     if (switched || layout.photoVersion !== data.layout.photo_version) {
       photoElement = node("img");
@@ -312,7 +313,7 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
     const spatial = playback.kind === "spatial";
     const gradient = playback.effect === "gradient";
     const radial = radialModes[playback.effect];
-    const effectName = playback.effect === "rainbow" ? mappingLabels()[8] : radial !== undefined ? radialText(radial) : gradient ? g(1) : e(0);
+    const effectName = playback.effect === "tree" ? winterNames()[1] : playback.effect === "snow" ? winterNames()[0] : playback.effect === "rainbow" ? mappingLabels()[8] : radial !== undefined ? radialText(radial) : gradient ? g(1) : e(0);
     const headline = state === "playing" ? (spatial && playback.step === 0 ? (gradient ? g(8) : e(15))
       : t(12) + " " + playback.step + " / " + playback.total)
       : state === "stopping" ? (spatial ? effectName + " · " + t(10) + "…" : msg(6))
@@ -513,6 +514,74 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
     return panel;
   }
 
+  let calendar = {};
+  const calendarWords = () => ({
+    nl:["Feestdagen en planning", "Show of scène", "Vanaf", "Tijd", "Herhaling", "Eenmalig", "Dagelijks", "Jaarlijks", "Inplannen", "Nog geen planning", "Verwijder dit startmoment?", "Gestart", "Verzonden", "Deels of onbevestigd", "Mislukt", "Overgeslagen omdat een show speelde", "Uitvoering niet bevestigd", "Sla eerst een show of scène op.", "Kerstavond", "Eerste kerstdag", "Oudejaarsavond"],
+    en:["Holidays and schedules", "Show or scene", "From", "Time", "Repeat", "Once", "Daily", "Yearly", "Schedule", "No schedules yet", "Remove this schedule?", "Started", "Sent", "Partial or unconfirmed", "Failed", "Skipped during playback", "Execution unconfirmed", "Save a show or scene first.", "Christmas Eve", "Christmas Day", "New Year's Eve"],
+    de:["Feiertage und Zeitpläne", "Show oder Szene", "Ab", "Uhrzeit", "Wiederholung", "Einmal", "Täglich", "Jährlich", "Planen", "Noch keine Zeitpläne", "Zeitplan entfernen?", "Gestartet", "Gesendet", "Teilweise oder unbestätigt", "Fehlgeschlagen", "Während Wiedergabe übersprungen", "Ausführung unbestätigt", "Zuerst Show oder Szene speichern.", "Heiligabend", "Erster Weihnachtstag", "Silvester"],
+    es:["Festivos y horarios", "Espectáculo o escena", "Desde", "Hora", "Repetir", "Una vez", "A diario", "Cada año", "Programar", "Sin horarios", "¿Eliminar este horario?", "Iniciado", "Enviado", "Parcial o sin confirmar", "Error", "Omitido durante la reproducción", "Ejecución sin confirmar", "Guarda primero una escena o un espectáculo.", "Nochebuena", "Navidad", "Nochevieja"],
+  })[language()];
+
+  function calendarPanel() {
+    const words = calendarWords();
+    const panel = node("details", "", "show-calendar");
+    panel.open = Boolean(showSection.querySelector(".show-calendar")?.open);
+    panel.append(node("summary", words[0] + " · " + Object.keys(calendar).length));
+    const targets = new Map(shows.map(show => ["show:" + show.id, show.name]));
+    for (const [id, scene] of Object.entries(inventory.scenes || {})) {
+      const group = inventory.groups?.[scene.group];
+      if (group) targets.set("scene:" + id, group.name + " · " + scene.name);
+    }
+    const repeats = [["once", words[5]], ["daily", words[6]], ["yearly", words[7]]];
+    const results = {started:11, sent:12, partial:13, failed:14, busy:15, pending:16};
+    for (const [id, row] of Object.entries(calendar).sort((a,b) => a[1].time.localeCompare(b[1].time))) {
+      const item = node("article", "", "calendar-row");
+      const title = targets.get(row.kind + ":" + row.target) || t(34);
+      item.append(node("strong", title), node("span", [row.date, row.time, row.zone,
+        new Map(repeats).get(row.repeat)].join(" · ")));
+      if (row.last) item.append(node("small", row.last + " · " + words[results[row.result]]));
+      item.append(action(t(7), () => {
+        if (window.confirm(words[10] + " " + title)) change({action:"unschedule", id}, showStatus);
+      }));
+      panel.append(item);
+    }
+    if (!targets.size) {
+      panel.append(node("p", words[17]));
+      return panel;
+    }
+    const form = node("form", "", "calendar-form");
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const now = new Date();
+    const today = [now.getFullYear(), String(now.getMonth()+1).padStart(2,"0"), String(now.getDate()).padStart(2,"0")].join("-");
+    const target = dropdown(targets, targets.keys().next().value);
+    const date = Object.assign(node("input"), {type:"date", value:today, min:today, required:true});
+    const clock = Object.assign(node("input"), {type:"time", value:"18:00", required:true});
+    const repeat = dropdown(repeats, "once");
+    const holidays = node("div", "", "lighting-controls");
+    [24,25,31].forEach((day, i) => holidays.append(action(words[18+i], () => {
+      const suffix = "-12-" + day;
+      let year = new Date().getFullYear();
+      if (new Date(year + suffix + "T" + clock.value) <= new Date()) year++;
+      date.value = year + suffix;
+      repeat.value = "yearly";
+    })));
+    const submit = node("button", words[8]);
+    submit.type = "submit";
+    form.append(field(words[1], target), field(words[2], date), field(words[3] + " · " + zone, clock),
+      field(words[4], repeat), submit);
+    form.onsubmit = async event => {
+      event.preventDefault();
+      const [kind, key] = target.value.split(":");
+      submit.disabled = true;
+      try {
+        await change({action:"schedule", kind, target:key, date:date.value, time:clock.value,
+          repeat:repeat.value, zone}, showStatus);
+      } finally { submit.disabled = false; }
+    };
+    panel.append(holidays, form);
+    return panel;
+  }
+
   function renderShows() {
     const labels = showText();
     const list = node("div", "", "lighting-show-library");
@@ -524,7 +593,7 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
         music: show.music ? {...show.music} : null,
       };
       renderShows();
-      showSection.querySelector("form input")?.focus();
+      showSection.querySelector(".lighting-show-form input")?.focus();
     };
     for (const show of shows) {
       const card = node("article", "", "lighting-card");
@@ -676,7 +745,7 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
     if (isPlaying()) header.append(action(t(10), () => change({action: "stop"}, showStatus), playback.state === "stopping"));
     const editor = node("div", "", "lighting-show-editor");
     editor.append(form, list);
-    showSection.replaceChildren(header, node("p", t(26)), showStatus, reports[0], editor);
+    showSection.replaceChildren(header, node("p", t(26)), showStatus, reports[0], calendarPanel(), editor);
     if (legacyShows.length || legacyLayout.photo) showSection.append(action(msg(2), () => migrate()));
   }
 
@@ -1952,10 +2021,17 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
 
   const rgbFromHex = hex => hex.slice(1).match(/../g).map(value => parseInt(value, 16));
 
+  const winterNames = () => ({
+    nl:["Sneeuwgolf", "Kerstboomfinale"], en:["Snow wave", "Christmas tree finale"],
+    de:["Schneewelle", "Weihnachtsbaumfinale"], es:["Ola de nieve", "Final del árbol de Navidad"],
+  })[language()];
   function effectControls(stage) {
     const section = node("section", "", "house-effects");
     const controls = node("div", "", "lighting-controls");
-    const mode = dropdown([["sweep", e(0)], ["gradient", g(1)], ["rainbow", mappingLabels()[8]],
+    const winter = [["snow", winterNames()[0]]];
+    if (layout.roomPoints?.[0]?.[1].length >= 5) winter.push(["tree", winterNames()[1]]);
+    else if (sweep.mode === "tree") sweep.mode = "sweep";
+    const mode = dropdown([["sweep", e(0)], ["gradient", g(1)], ["rainbow", mappingLabels()[8]], ...winter,
       ...Object.entries(radialModes).map(([key, index]) => [key, radialText(index)])], sweep.mode);
     mode.setAttribute("aria-label", g(0));
     const direction = dropdown(Object.keys(directions).map((key, index) => [key, e(index + 2)]), sweep.direction);
@@ -1995,7 +2071,7 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
     const play = action(t(9), () => {
       const gradient = sweep.mode === "gradient";
       if (!gradient && !speed.reportValidity()) return;
-      const rgb = sweep.mode === "rainbow" ? [255, 0, 0] : rgbFromHex(sweep.color);
+      const rgb = ["snow", "tree", "rainbow"].includes(sweep.mode) ? [255, 0, 0] : rgbFromHex(sweep.color);
       const endRgb = rgbFromHex(sweep.end);
       if (!rgb.some(Boolean) || (gradient && !endRgb.some(Boolean))) {
         effectStatus.textContent = gradient ? g(7) : e(14);
@@ -2005,19 +2081,26 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
         color: rgb, delay: gradient ? 550 : Number(speed.value)};
       if (gradient) command.end_color = endRgb;
       if (room.checked) command.room_revision = layout.roomRevision;
-      if (sweep.mode === "rainbow" || Object.hasOwn(radialModes, sweep.mode)) command.effect = sweep.mode;
+      if (["snow", "tree", "rainbow"].includes(sweep.mode) || Object.hasOwn(radialModes, sweep.mode)) command.effect = sweep.mode;
       return change(command, effectStatus);
     });
     const stop = action(t(10), () => change({action: "stop"}, effectStatus));
     function drawOrder() {
       const available = new Set((inventory.lights || []).filter(light => light.status !== "unavailable"
         && light.capabilities?.rgb && light.state?.on === true).map(light => light.id));
+      const tree = sweep.mode === "tree", snow = sweep.mode === "snow";
+      if (tree && !room.checked) {
+        room.checked = true;
+        room.onchange();
+        return;
+      }
+      room.disabled = tree;
       const [axis, sign] = directions[direction.value] || depth[direction.value];
       const points = wallPoints(room.checked ? layout.roomPoints : layout.points);
       const groups = inventory.spatial_groups || {};
       const claimed = new Set();
       const radial = Object.hasOwn(radialModes, sweep.mode);
-      const position = point => radial
+      const position = point => tree ? point[4] : snow ? point[1] + .18 * point[0] : radial
         ? (sweep.mode === "outward" ? 1 : -1) * ((point[0] - 50) ** 2 + (point[1] - 50) ** 2)
         : sign * point[axis];
       const ordered = [...points].sort((a, b) => position(a[1]) - position(b[1])).filter(([id]) => {
@@ -2026,10 +2109,10 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
         return eligible.length > 0;
       });
       const gradient = sweep.mode === "gradient";
-      color.parentElement.hidden = sweep.mode === "rainbow";
+      color.parentElement.hidden = snow || tree || sweep.mode === "rainbow";
       endField.hidden = gradientHelp.hidden = !gradient;
       speedField.hidden = gradient;
-      directionField.hidden = radial;
+      directionField.hidden = radial || snow || tree;
       radialHelp.hidden = !radial;
       const first = ordered[0]?.[1][axis];
       const span = ordered.at(-1)?.[1][axis] - first;
@@ -2037,17 +2120,19 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
       const dispatch = !gradient ? ordered.map(([id, point], index) => ({id, point,
         due: index * Number(speed.value) - (point[3] || 0)})).sort((a, b) => a.due - b.due)
         : ordered.map(([id, point]) => ({id, point}));
-      const hues = new Map(ordered.map(([id], index) => [id, index * 360 / ordered.length]));
+      const palette = tree ? ["#ffc348", "#ff2d1c", "#20eb6e"] : ["#b9e1ff", "#ffffff", "#71b5ff"];
+      const hues = new Map(ordered.map(([id], index) => [id, snow || tree ? palette[index % 3] :
+        "hsl(" + index * 360 / ordered.length + " 100% 50%)"]));
       const numbers = new Map(dispatch.map(({id, point}, index) => {
         const ratio = span ? (point[axis] - first) / span : 0;
         const previewColor = startRgb.map((channel, i) => Math.round(channel + (endRgb[i] - channel) * ratio));
-        return [id, {number: index + 1, color: sweep.mode === "rainbow" ? "hsl(" + hues.get(id) + " 100% 50%)" : "rgb(" + previewColor.join(",") + ")"}];
+        return [id, {number: index + 1, color: tree || snow || sweep.mode === "rainbow" ? hues.get(id) : "rgb(" + previewColor.join(",") + ")"}];
       }));
       for (const marker of stage.querySelectorAll(".house-marker")) {
         const entry = numbers.get(marker.dataset.lamp);
         if (sweep.preview && entry) marker.dataset.order = entry.number;
         else delete marker.dataset.order;
-        if ((gradient || radial || sweep.mode === "rainbow") && sweep.preview && entry) marker.style.setProperty("--gradient-preview", radial ? sweep.color : entry.color);
+        if ((tree || snow || gradient || radial || sweep.mode === "rainbow") && sweep.preview && entry) marker.style.setProperty("--gradient-preview", radial ? sweep.color : entry.color);
         else marker.style.removeProperty("--gradient-preview");
       }
       summary.textContent = e(8) + " · " + ordered.length + " / " + points.size;

@@ -51,7 +51,8 @@
     de: ["Govee-Lampe auswählen", "Identifizieren", "Ein-/Aus-Test", "Dimmtest", "RGB-Test", "Regenbogen", "", "Govee-Test stoppen", "Govee-Test läuft", "Vorheriger Zustand wiederhergestellt", "Govee-Test fehlgeschlagen. Prüfe LAN-Steuerung und Lampenstatus.", "Der vorherige Zustand konnte nicht wiederhergestellt werden.", "Tests gelten für die ganze Govee-Lampe. Die Verfügbarkeit hängt vom LAN-Status ab.", "Die Lampe hat die Wiederherstellung nicht bestätigt."],
     es: ["Elige una luz Govee", "Identificar", "Prueba de encendido", "Prueba de brillo", "Prueba RGB", "Arcoíris", "", "Detener prueba Govee", "Prueba Govee en curso", "Estado anterior restaurado", "La prueba Govee falló. Comprueba el control LAN y el estado.", "No se pudo restaurar el estado anterior.", "Las pruebas se aplican a toda la luz Govee. La disponibilidad depende del estado LAN.", "La luz no confirmó la restauración."],
   };
-  const brands = {twinkly: "Twinkly", hue: "Philips Hue", govee: "Govee"};
+  const brands = {twinkly: "Twinkly", hue: "Philips Hue", govee: "Govee", matter: "Matter"};
+  const visibleBrands = () => Object.entries(brands).filter(([key]) => key !== "matter" || data?.lights.some(l => l.provider === key));
   const homeWords = {
     nl: ["Lichtmengtafel", "Alles", "Lampen", "Kamers", "Groepen", "Scènes", "Lamp toevoegen", "Kamer toevoegen", "Groep toevoegen", "Scène toevoegen", "Kies een doel", "Naam", "Actie", "Sluiten", "Aan/uit", "Lamp indelen", "Kies een lamp", "Kies een kamer of groep", "Geen kamers", "Geen groepen", "Geen scènes", "Twinkly-scènes", "Apparaten vernieuwen", "Actieve scène"],
     en: ["Light mixer", "All", "Lights", "Rooms", "Groups", "Scenes", "Add light", "Add room", "Add group", "Add scene", "Select a target", "Name", "Action", "Close", "Power", "Assign light", "Select a light", "Select a room or group", "No rooms", "No groups", "No scenes", "Twinkly scenes", "Refresh lights", "Active scene"],
@@ -814,6 +815,36 @@
   }
 
   const hueTestPanel = lampTestPanel("hue", el("tests-content"));
+  const diagnostics = node("section", "", "lighting-diagnostics");
+  el("tests-content").before(diagnostics);
+  function renderDiagnostics() {
+    const labels = ({
+      nl: ["Verbindingen per merk en kamer", "Ontbreekt", "Opnieuw controleren"],
+      de: ["Verbindungen nach Marke und Raum", "Fehlt", "Erneut prüfen"],
+      es: ["Conexiones por marca y habitación", "Falta", "Volver a comprobar"]
+    })[el("language").value] || ["Connections by brand and room", "Missing", "Check again"];
+    diagnostics.replaceChildren(node("h3", labels[0]), button(labels[2], () => refresh().catch(() => diagnostics.append(node("p", t(4))))));
+    if (!data) return;
+    const lights = new Map(data.lights.map(light => [light.id, light]));
+    function row(name, members, failed) {
+      const item = node("article");
+      const online = members.filter(light => light?.status === "online").length;
+      item.append(node("strong", name), node("span", failed ? t(4) : online + "/" + members.length + " · " + t(3)));
+      for (const light of members) {
+        if (light?.status !== "online") item.append(node("small", light ? light.name + " · " + status(light) : labels[1]));
+      }
+      diagnostics.append(item);
+    }
+    for (const [brand, name] of Object.entries(brands)) {
+      const members = data.lights.filter(light => light.provider === brand);
+      const failed = data.connections?.[brand] === null;
+      if (members.length || failed) row(name, members, failed);
+    }
+    for (const group of Object.values(data.groups || {})) {
+      if (group.kind === "room") row(group.name, (group.members || []).map(id => lights.get(id)));
+    }
+  }
+
   const goveeTestPanel = lampTestPanel("govee", hueTestPanel.section);
 
   function hueSceneCard(bridge, scene, activate) {
@@ -1037,8 +1068,8 @@
   function addLight(opener) {
     const content = node("div", "", "mixer-add-light");
     const brand = node("select");
-    for (const [key, name] of Object.entries(brands)) brand.add(new Option(name, key));
-    brand.value = homeBrand === "all" ? "twinkly" : homeBrand;
+    for (const [key, name] of Object.entries(brands)) if (key !== "matter") brand.add(new Option(name, key));
+    brand.value = homeBrand === "all" || homeBrand === "matter" ? "twinkly" : homeBrand;
     brand.setAttribute("aria-label", h(6));
     const setup = node("div");
     const assignment = node("form", "", "lighting-form");
@@ -1245,7 +1276,7 @@
     const brandBar = node("div", "", "mixer-switches");
     brandBar.setAttribute("role", "group");
     brandBar.setAttribute("aria-label", h(0));
-    for (const [brand, label] of Object.entries({all: h(1), ...brands})) {
+    for (const [brand, label] of [["all", h(1)], ...visibleBrands()]) {
       brandBar.append(mixerButton(label, "brand-" + brand, () => {
         homeBrand = brand;
         activeScene = undefined;
@@ -1283,8 +1314,9 @@
     const rows = node("div", "", "mixer-targets");
     const entries = [];
     if (homeView === "lights") {
-      if (visibleLights.length) entries.push({id: "all", name: homeBrand === "all" ? t(1) : brands[homeBrand],
-        lights: visibleLights, target: {provider: homeBrand}});
+      const lamps = visibleLights.filter(light => !light.outlet);
+      if (lamps.length) entries.push({id: "all", name: homeBrand === "all" ? t(1) : brands[homeBrand],
+        lights: lamps, target: {provider: homeBrand}});
       for (const light of visibleLights) {
         entries.push({id: light.id, name: light.name, detail: brands[light.provider] + " · " + status(light),
           lights: [light], target: {id: light.id}, state: light.state});
@@ -1347,7 +1379,7 @@
 
     if (selected && !selected.target.id && !selected.target.twinklyGroup && homeBrand === "all") {
       const faders = node("div", "", "mixer-brand-faders");
-      for (const [provider, name] of Object.entries(brands)) {
+      for (const [provider, name] of visibleBrands()) {
         const lights = selected.lights.filter(light => light.provider === provider && light.capabilities.brightness);
         const channel = node("section");
         channel.dataset.brand = provider;
@@ -1368,6 +1400,7 @@
     renderTools(context, data);
     panel.hidden = !["home", "hue", "govee"].includes(context);
     if (context === "tests") {
+      renderDiagnostics();
       hueTestPanel.render();
       goveeTestPanel.render();
       return;

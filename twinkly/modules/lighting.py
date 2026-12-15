@@ -15,7 +15,7 @@ CAPABILITY = {"power": "power", "brightness": "brightness", "color": "rgb", "tem
 MAX_MEMBERS = 128
 MAX_GROUPS = 40
 MAX_SCENES = 40
-PROVIDERS = ("twinkly", "hue", "govee")
+PROVIDERS = ("twinkly", "hue", "govee", "matter")
 COMMAND_SNAPSHOT_SECONDS = 45
 
 
@@ -78,9 +78,11 @@ class Lighting:
                           "color": device.last_color if device.mode == "color" else None},
             }
 
+        if not getattr(self.controller, "matter_entities", ""):
+            providers = tuple(p for p in providers if p != "matter")
         inventories = await asyncio.gather(*(self.provider_inventory(brand) for brand in providers),
                                            return_exceptions=True)
-        connections = {}
+        connections = {"matter": []} if "matter" not in providers else {}
         for brand, records in zip(providers, inventories):
             if isinstance(records, ERRORS):
                 connections[brand] = None
@@ -363,7 +365,7 @@ class Lighting:
                 return "failed" if result["failed"] or result.get("offline") else "accepted"
             identifier, light_id = parts
             await self.provider_control(brand, identifier, light_id, action, value)
-            return "unconfirmed" if brand == "govee" else "accepted"
+            return "unconfirmed" if brand in ("govee", "matter") else "accepted"
         except (*ERRORS, KeyError):
             return "failed"
 
@@ -403,7 +405,7 @@ class Lighting:
             lights = None
             if members is None:
                 lights = await self.command_lights(members, provider)
-                members = list(lights)
+                members = [key for key, light in lights.items() if not light.get("outlet")]
             members = provider_members(members, provider)
             if self.lamp_test and self.lamp_test.target in members:
                 await self.lamp_test.stop()

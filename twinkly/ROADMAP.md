@@ -12,10 +12,10 @@
 
 ## Kerstshows en Mijn Huis
 - In 2.0.6 kun je in de Showbouwer beginnen met Kerstgloed, Aftellen of Kamerfinale. De sjablonen gebruiken je eigen scènes. De volgende stap is de timing met echte lampen in meerdere kamers testen.
-- We willen lichteffecten laten meebewegen met de positie van je lampen. Denk aan een sneeuwgolf langs muren en plafond, of een kerstboom die in de 3D-weergave de finale van je show inzet.
-- We onderzoeken geplande kerstshows en een feestdagenschema waarmee je per kamer kiest wanneer de verlichting begint en weer dimt.
+- In 2.0.7 volgen Sneeuwgolf en Kerstboomfinale de lampen in Mijn Huis. De volgende stap is deze effecten als stap in een opgeslagen show opnemen.
+- De kalender plant shows en kamerscènes eenmalig, dagelijks of jaarlijks. Test de feestdagenplanning nog met echte apparaten.
 
 ## Nieuwe apparaten en effecten
-- **Matter-lampen.** We willen ondersteunde Matter-lampen via Home Assistant meenemen in kamers, scènes en shows.
-- **Matter-stopcontacten.** We onderzoeken hoe je kerstdecoratie en andere aangesloten apparaten volgens een show of schema kunt schakelen.
+- **Matter-lampen.** Vanaf 2.0.7 kun je geselecteerde Home Assistant-entiteiten gebruiken in kamers, scènes en shows. Kleur en dimmen vragen nog praktijktests per model.
+- **Matter-stopcontacten.** Geselecteerde schakelaars werken afzonderlijk en via groepen en scènes. Controleer het schakelen op echte hardware vóór de kerstrelease.
 - We onderzoeken de ondersteuning van geschikte effectapparaten en lasers. Welke apparaten beschikbaar komen, hangt af van de koppelingsmogelijkheden en de praktijktests.

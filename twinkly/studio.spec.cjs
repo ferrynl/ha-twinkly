@@ -1449,7 +1449,7 @@ test('Mijn Huis calibrates a mobile wall and previews a room rainbow without sen
     Object.assign(layout,{revision:String(writes.length),points:body.points});
    }
   }
-  return route.fulfill({json:{shows:[],layout,room_revision:'room',room_points:layout.points.map(([key])=>[key,[50,50,100,0]]),playback:{state:'idle'}}});
+  return route.fulfill({json:{shows:[],layout,room_revision:'room',room_points:layout.points.map(([key])=>[key,[50,50,100,0,1.5]]),playback:{state:'idle'}}});
  });
  await page.goto('http://127.0.0.1:8765/index.html#mijn-huis');
  await page.getByRole('button',{name:'Foto rechtzetten'}).click();
@@ -1470,6 +1470,9 @@ test('Mijn Huis calibrates a mobile wall and previews a room rainbow without sen
  await effect.getByLabel('Hele kamer inclusief plafond').check();
  await effect.getByLabel('Richting').selectOption('back');
  await effect.getByLabel('Effect',{exact:true}).selectOption('rainbow');
+ await effect.getByLabel("Effect",{exact:true}).selectOption("snow");
+ await effect.getByLabel("Effect",{exact:true}).selectOption("tree");
+ await expect(effect.getByLabel("Hele kamer inclusief plafond")).toBeDisabled();
  await effect.getByLabel('Volgorde tonen').check();
  await expect(page.locator('.house-marker')).toHaveAttribute('data-order','1');
  expect(writes).toEqual(['calibrate','layout','layout']);
@@ -1525,3 +1528,35 @@ for (const width of [390, 1440]) {
   expect(writes).toEqual(['save']);
  });
 }
+
+test('Holiday scheduling and Matter room diagnostics on mobile', async ({page}) => {
+ await page.setViewportSize({width:390,height:900});
+ const state = {...newProjects(), calendar:{}};
+ const groups = {hall:{name:'Hal',kind:'room',members:['plug']}};
+ const scenes = {gold:{name:'Goud',group:'hall'}};
+ const lights = [{id:'plug',name:'Kerstster',provider:'matter',status:'unavailable',outlet:true,capabilities:{power:true},state:{}}];
+ await page.route('**/lighting', route => route.fulfill({json:{lights,groups,scenes,connections:{}}}));
+ await page.route('**/lighting/projects', route => {
+   if (route.request().method()==='POST') {
+     const body = route.request().postDataJSON();
+     if (body.action==='schedule') state.calendar.a=body;
+     if (body.action==='unschedule') delete state.calendar[body.id];
+   }
+   return route.fulfill({json:state});
+ });
+ await page.route('**/lighting/projects/music-players', route => route.fulfill({json:{players:[]}}));
+ await page.goto('http://127.0.0.1:8765/index.html#home');
+ await page.locator('#nav-shows').click();
+ const panel = page.locator('.show-calendar');
+ await panel.locator('summary').click();
+ await panel.locator('.lighting-controls button').nth(1).click();
+ await panel.locator('form button').click();
+ await expect(panel.locator('.calendar-row')).toContainText('Goud');
+ expect(state.calendar.a).toMatchObject({kind:'scene',target:'gold',repeat:'yearly',date:expect.stringMatching(/-12-25$/)});
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+ page.once('dialog', d=>d.accept());
+ await panel.locator('.calendar-row button').click();
+ await expect(panel.locator('.calendar-row')).toHaveCount(0);
+ await page.locator('#nav-tests').click();
+ await expect(page.locator('.lighting-diagnostics article').filter({hasText:'Kerstster'})).toHaveCount(2);
+});

@@ -15,7 +15,8 @@ from .common import lan_ip
 from .hue_discovery import discover as hue_discover
 from .govee_discovery import discover as govee_discover, statuses as govee_statuses
 from .lighting import Lighting
-from .lighting_projects import install as install_projects
+from .lighting_projects import core_music_request, install as install_projects
+from .matter import Matter
 from .hue_scene_images import install as install_hue_scene_images, scene_image_path
 from .hue_scene_images import install_product_images, product_image_path
 from .hue_tests import LampTest, TESTS as HUE_TESTS, test_plan as hue_test_plan
@@ -180,6 +181,8 @@ def install(app, store=None, controller=None, govee_key=None):
             return web.json_response({"error": "connection_failed"}, status=400)
 
     async def send(provider, identifier, light_id, action, value):
+        if provider == "matter":
+            return await matter.control(identifier, action, value)
         async with mutation_lock:
             record = store.load()[provider][identifier]
             client = adapter(provider, identifier, record)
@@ -328,7 +331,11 @@ def install(app, store=None, controller=None, govee_key=None):
     app.router.add_post("/providers/{provider}/discover", scan)
     app.router.add_get("/providers/{provider}/inventory", inventory)
     if controller is not None:
+        matter = Matter(getattr(controller, "matter_entities", ""), core_music_request)
+
         async def unified_inventory(provider):
+            if provider == "matter":
+                return await matter.inventory()
             return await read_inventory(provider, reports=True)
 
         async def start_hue_music(targets, level):

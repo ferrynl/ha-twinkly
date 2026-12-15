@@ -157,3 +157,19 @@ Open **Showbouwer**, kies de groep en klap **Kerstshows** open. De voorbeelden g
 - **Kamerfinale** start elke twee seconden een scène in de volgende kamer. De laatste stap duurt acht seconden. Kies per kamer een scène of kies ‘–’ om die kamer over te slaan. Je hebt twee tot twintig kamers met scènes nodig.
 
 Bekijk de tijdlijn en kies **Gebruik als nieuwe show**. Een bestaand concept wordt alleen na bevestiging vervangen. Pas daarna de volgorde, duur en muziek aan en kies **Opslaan**. Alleen **Afspelen** start de show.
+
+## Feestdagen en planning
+
+Open **Showbouwer → Feestdagen en planning** en kies een opgeslagen show of een scène uit een kamer. Kies een datum, tijd en herhaling. De snelkeuzes voor 24, 25 en 31 december stellen een jaarlijkse herhaling in. Plan bijvoorbeeld de scène Kerstlicht om 18.00 uur en een aparte dimscène voor dezelfde kamer om 22.00 uur.
+
+De add-on bewaart de tijdzone van je browser. Controleer die als je op reis bent. De browser mag dicht, de add-on moet tijdens de gekozen minuut draaien. Gemiste momenten worden overgeslagen, ook bij het ingaan van de zomertijd. Bij de overgang naar wintertijd start dezelfde planning maximaal één keer per dag. Tijdens een lopende show wordt een startmoment overgeslagen. In de kalender zie je de laatste startpoging. Controleer na wijzigingen aan een groep of de juiste apparaten nog meedoen.
+
+## Wintereffecten in Mijn Huis
+
+Plaats ingeschakelde kleurenlampen op de wand en bekijk de volgorde met **Sneeuwgolf**. Kies de hele kamer om ook het plafond en de vloer mee te nemen. Plaats een kerstboom in die kamer om **Kerstboomfinale** te kiezen. De dichtstbijzijnde lamp bij de piek begint. Deze effecten speel je rechtstreeks af in Mijn Huis.
+
+## Matter via Home Assistant
+
+Koppel je apparaten eerst via de Matter-integratie van Home Assistant. Vul in de configuratie van de add-on bij `matter_entities` de gewenste entiteiten in, bijvoorbeeld `light.kerstboom,switch.kerstster`. Sla op en herstart de add-on. Laat het veld leeg om Matter uit te schakelen. Controleer de bereikbaarheid per kamer in het Test Center.
+
+Alleen geselecteerde Matter-entiteiten van het type light en switch worden aangestuurd. Dimmen en kleur hangen af van de mogelijkheden van de lamp. Een verzonden opdracht bevestigt geen fysieke verandering. Matter doet niet mee met live muzieksynchronisatie. **Alle lampen** slaat schakelaars over. Een schakelaar in een groep volgt wel de aan- en uitopdrachten van die groep, inclusief scènes en geplande shows. Selecteer alleen decoratie die veilig automatisch kan schakelen.

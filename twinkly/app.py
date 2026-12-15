@@ -721,6 +721,7 @@ class Controller:
         self.ddp = DDP(self.source)
         self.fps = options["fps"]
         self.govee_api_key = options.get("govee_api_key")
+        self.matter_entities = options.get("matter_entities", "")
         self.broadcast = local_ip(options.get("discovery_broadcast", "255.255.255.255"))
         self.limit = asyncio.Semaphore(8)
         self.realtime_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)

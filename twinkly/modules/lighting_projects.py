@@ -15,6 +15,7 @@ from aiohttp import ClientError, ClientSession, ClientTimeout, WSMsgType, web
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from .common import rgb
+from .calendar_shows import edit_calendar, install_calendar
 from .lighting import ERRORS
 
 LOG = logging.getLogger(__name__)
@@ -66,7 +67,7 @@ def positions(value):
     points = {}
     for key, coordinate in value:
         parts = json.loads(key)
-        if (not isinstance(parts, list) or not parts or parts[0] not in ("twinkly", "hue", "govee", "group")
+        if (not isinstance(parts, list) or not parts or parts[0] not in ("twinkly", "hue", "govee", "matter", "group")
                 or len(parts) != (2 if parts[0] in ("twinkly", "group") else 3)
                 or any(not isinstance(part, str) or not 1 <= len(part) <= 128 for part in parts)):
             raise ValueError("Invalid light")
@@ -121,6 +122,10 @@ def music_settings(music):
 
 
 def spatial_position(point, direction, effect):
+    if effect == "snow":
+        return point[1] + point[0] * .18
+    if effect == "tree":
+        return point[4]
     radial = RADIAL_EFFECTS.get(effect)
     if radial is not None:
         return radial * ((point[0] - 50) ** 2 + (point[1] - 50) ** 2)
@@ -253,6 +258,12 @@ class Playback:
                     eligible.append((key, point))
                     targets[key] = active if key in groups else active[key]
             steps = spatial_steps(eligible, targets, axis, sign, color, delay, end_color)
+            if effect in ("tree", "snow"):
+                palette = ((255, 195, 72), (255, 45, 28), (32, 235, 110)) if effect == "tree" else (
+                    (185, 225, 255), (255, 255, 255), (113, 181, 255))
+                colors = {key: list(palette[i % len(palette)]) for i, (key, _) in enumerate(eligible)}
+                for step in steps:
+                    step["color"] = colors[step["lamp"]]
             if effect == "rainbow":
                 hues = {key: i / len(eligible) for i, (key, _) in enumerate(eligible)}
                 for step in steps:
@@ -454,6 +465,13 @@ def room_points(data, wall_id):
     for surface, y in (("ceiling_lights", 0), ("floor_lights", 100)):
         for lamp, point in data.get(surface, {}).get(str(room), []):
             points.setdefault(lamp, [point[0], y, point[1], point[3] if len(point) > 3 else 0])
+    tree = data.get("trees", {}).get(str(room))
+    if tree:
+        for point in points.values():
+            # Distance in metres from the tip of the Christmas tree.
+            point.append(round(math.dist(((point[0] / 100 - .5) * width, (1 - point[1] / 100) * height,
+                                          (point[2] / 100 - .5) * depth),
+                                         (tree["x_m"], tree["height_m"], tree["z_m"])), 5))
     return list(points.items())
 
 
@@ -506,6 +524,11 @@ def install(app, lighting):
             )
             state.setdefault("walls", {})
         return state
+
+    async def persist(data):
+        nonlocal state
+        await asyncio.to_thread(store.write, path, data, PROJECT_LIMIT)
+        state = data
 
     async def start_voice_demo(event):
         room_name = event.get("room")
@@ -655,6 +678,7 @@ def install(app, lighting):
         walls.extend({"id": key, "name": wall["name"]} for key, wall in data["walls"].items())
         room = room_points(data, wall_id)
         return web.json_response({
+            "calendar": data.get("calendar", {}),
             "shows": list(data["shows"].values()),
             "walls": walls, "wall_id": wall_id, "room_points": room,
             "room_revision": room_revision(room),
@@ -870,7 +894,9 @@ def install(app, lighting):
                 shows = latest["shows"].copy()
                 layout = wall_layout(latest, wall_id)
                 data = {**latest, "shows": shows, "walls": walls}
-                if action == "add_wall":
+                if action in ("schedule", "unschedule"):
+                    edit_calendar(data, body, lighting)
+                elif action == "add_wall":
                     if len(walls) >= MAX_WALLS - 1:
                         raise web.HTTPConflict()
                     wall_id = uuid.uuid4().hex
@@ -908,6 +934,8 @@ def install(app, lighting):
                     if shows[show_id]["revision"] != body.get("revision"):
                         raise web.HTTPConflict()
                     del shows[show_id]
+                    data["calendar"] = {key: row for key, row in data.get("calendar", {}).items()
+                                        if row["kind"] != "show" or row["target"] != show_id}
                 elif action == "wall_dimensions":
                     if body["revision"] != layout["revision"]:
                         raise web.HTTPConflict()
@@ -974,7 +1002,9 @@ def install(app, lighting):
                         points = room_points(data, wall_id)
                         if room_revision(points) != body["room_revision"]:
                             raise web.HTTPConflict()
-                    if ((effect not in (None, "rainbow") and effect not in RADIAL_EFFECTS) or direction not in DIRECTIONS
+                    if effect == "tree" and ("room_revision" not in body or not points or len(points[0][1]) < 5):
+                        raise ValueError("A tree in this room is required")
+                    if ((effect not in (None, "rainbow", "snow", "tree") and effect not in RADIAL_EFFECTS) or direction not in DIRECTIONS
                             or not any(color) or type(delay) is not int
                             or not 250 <= delay <= 2000 or not points):
                         raise ValueError("Invalid spatial effect")
@@ -1018,3 +1048,4 @@ def install(app, lighting):
     app.router.add_post("/lighting/projects/overview/{surface:ceiling|floor}", place_surface_light)
     app.cleanup_ctx.append(playback.cleanup)
     app.cleanup_ctx.append(voice_events)
+    install_calendar(app, lock, load, persist, playback, lighting, path)

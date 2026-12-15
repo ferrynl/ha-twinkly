@@ -63,7 +63,7 @@ class MixedMusic:
             if key in hue:
                 (eligible if key in self.hue_members else skipped).append(key)
                 continue
-            if not light or light["status"] == "unavailable":
+            if not light or light.get("provider") == "matter" or light["status"] == "unavailable":
                 skipped.append(key)
                 continue
             state = light["state"]

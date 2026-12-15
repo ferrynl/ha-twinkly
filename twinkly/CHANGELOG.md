@@ -1,3 +1,9 @@
+## 2.0.7
+
+- Plan shows en kamerscènes eenmalig, dagelijks of jaarlijks met snelkeuzes voor de feestdagen.
+- Speel Sneeuwgolf en Kerstboomfinale af in Mijn Huis.
+- Voeg geselecteerde Matter-lampen en stopcontacten toe via Home Assistant en controleer verbindingen per kamer in het Test Center.
+
 ## 2.0.6
 
 - Maak in de Showbouwer een kerstshow met eigen scènes. Bekijk Kerstgloed, Aftellen of Kamerfinale op de tijdlijn en pas de stappen aan voordat je opslaat.

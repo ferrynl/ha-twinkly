@@ -30,6 +30,32 @@ class LightingProjectsTest(unittest.IsolatedAsyncioTestCase):
         self.lighting = SimpleNamespace(store=self.store, valid_show=lambda show: show["group"] == GROUP,
                                         run_scene=AsyncMock(return_value={"light": {"power": "accepted"}}))
         self.client = await self.connect()
+    async def test_schedule_and_delete_show(self):
+        show = (await (await self.change("save", **SHOW)).json())["shows"][0]
+        body = dict(kind="show", target=show["id"], date="2099-12-25", time="18:00", repeat="yearly", zone="UTC")
+        self.assertEqual((await self.change("schedule", **{**body, "zone": "../etc"})).status, 400)
+        data = await (await self.change("schedule", **body)).json()
+        self.assertEqual(list(data["calendar"].values()), [body])
+        self.assertEqual((await self.change("schedule", **body)).status, 409)
+        deleted = await self.change("delete", id=show["id"], revision=show["revision"])
+        self.assertEqual((await deleted.json())["calendar"], {})
+
+    async def test_winter_effects(self):
+        a, b = '["twinkly","a"]', '["twinkly","b"]'
+        data = {"layout": {"points": [[a, [0, 0]], [b, [50, 20]]], "dimensions": {"width_m": 4, "height_m": 2}},
+                "walls": {}, "trees": {"0": {"x_m": 0, "height_m": 1.6, "z_m": 2}}}
+        points = room_points(data, "default")
+        self.assertEqual(dict(points)[b][4], 0)
+        lights = {key: {"status": "online", "capabilities": {"rgb": True}, "state": {"on": True}} for key in (a, b)}
+        self.lighting.lights = AsyncMock(return_value=(lights, {}))
+        for mode, first, color in [("tree", b, [255, 195, 72]), ("snow", a, [185, 225, 255])]:
+            self.lighting.send_spatial_color = AsyncMock(return_value="accepted")
+            player = Playback(self.lighting)
+            player.start_spatial(points, "right", [1, 1, 1], 250, effect=mode)
+            await player.task
+            call = self.lighting.send_spatial_color.await_args_list[0]
+            self.assertEqual((call.args[0], call.args[2]), (first, color))
+
 
     async def connect(self):
         app = web.Application(client_max_size=720_000)
