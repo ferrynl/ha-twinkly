@@ -614,3 +614,18 @@ main pre { max-inline-size: 100%; overflow: auto; }
 }
 .house-3d > .lighting-controls input[type=checkbox] { width:1.35rem; height:1.35rem; }
 .house-3d-reverse > .house-3d-name { transform:translateZ(-2px) scaleX(-1); }
+
+.holiday-shows {
+  min-width:0; border:1px solid #405268; border-radius:.8rem;
+  background:linear-gradient(115deg,#182e30,#182130 65%); padding:.85rem;
+}
+.holiday-shows summary { cursor:pointer; font-weight:700; color:#ffdfaa; }
+.holiday-choices { display:flex; flex-wrap:wrap; gap:.45rem; margin-top:.85rem; }
+.holiday-choices button { flex:1 1 7rem; min-height:44px; }
+.holiday-choices button[aria-pressed=true] { border-color:#ffce84; color:#ffdfaa; background:#392e20; }
+.holiday-settings { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.65rem; }
+.holiday-settings label { display:grid; min-width:0; gap:.3rem; overflow-wrap:anywhere; }
+.holiday-settings select { min-width:0; width:100%; }
+.holiday-shows strong { display:block; margin-top:.75rem; }
+.holiday-shows .show-track { margin:.4rem 0; }
+.holiday-shows > button { margin-top:.5rem; }

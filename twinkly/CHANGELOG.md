@@ -1,3 +1,7 @@
+## 2.0.6
+
+- Maak in de Showbouwer een kerstshow met eigen scènes. Bekijk Kerstgloed, Aftellen of Kamerfinale op de tijdlijn en pas de stappen aan voordat je opslaat.
+
 ## 2.0.5
 
 - Refresh the light mixer with a horizontal master fader, colour-coded brand channels and scene details on desktop and mobile.

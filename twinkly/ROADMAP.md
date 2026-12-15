@@ -11,7 +11,7 @@
 # 3.0 — Kerstrelease gepland voor december
 
 ## Kerstshows en Mijn Huis
-- Voor december plannen we een collectie kerstshows die je als vertrekpunt kunt gebruiken, zoals een rustige kerstgloed, een aftelshow en een finale waarbij de kleuren van kamer naar kamer lopen.
+- In 2.0.6 kun je in de Showbouwer beginnen met Kerstgloed, Aftellen of Kamerfinale. De sjablonen gebruiken je eigen scènes. De volgende stap is de timing met echte lampen in meerdere kamers testen.
 - We willen lichteffecten laten meebewegen met de positie van je lampen. Denk aan een sneeuwgolf langs muren en plafond, of een kerstboom die in de 3D-weergave de finale van je show inzet.
 - We onderzoeken geplande kerstshows en een feestdagenschema waarmee je per kamer kiest wanneer de verlichting begint en weer dimt.
 

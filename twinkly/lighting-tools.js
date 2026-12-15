@@ -435,6 +435,84 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
     return track;
   }
 
+  const holidayWords = {
+    nl: ["Kerstshows", "Kerstgloed", "Aftellen", "Kamerfinale", "Wissel twee scènes rustig af en eindig met de eerste.", "Tien stappen van één seconde, gevolgd door vijf seconden finale.", "Elke kamer start twee seconden na de vorige. De laatste scène blijft acht seconden staan.", "Maak in Home twee verschillende scènes voor de gekozen groep.", "Kies minimaal twee kamers met een scène in Home.", "Gebruik als nieuwe show", "Je huidige concept vervangen? Opgeslagen shows blijven bewaard.", "Voorbeeld", "Kies maximaal 20 kamers."],
+    en: ["Christmas shows", "Christmas glow", "Countdown", "Room finale", "Alternate two scenes slowly and return to the first.", "Ten one-second cues followed by a five-second finale.", "Each room starts two seconds after the last. Hold the final scene for eight seconds.", "Create two different scenes for the selected group in Home.", "Choose at least two rooms with a scene in Home.", "Use as new show", "Replace the current draft? Saved shows will be kept.", "Preview", "Choose up to 20 rooms."],
+    de: ["Weihnachtsshows", "Weihnachtsglanz", "Countdown", "Raumfinale", "Wechsle langsam zwischen zwei Szenen und kehre zur ersten zurück.", "Zehn Schritte von je einer Sekunde und fünf Sekunden Finale.", "Jeder Raum startet zwei Sekunden später. Die letzte Szene dauert acht Sekunden.", "Erstelle unter Start zwei verschiedene Szenen für die gewählte Gruppe.", "Wähle mindestens zwei Räume mit einer Szene unter Start.", "Als neue Show verwenden", "Aktuellen Entwurf ersetzen? Gespeicherte Shows bleiben erhalten.", "Vorschau", "Wähle höchstens 20 Räume."],
+    es: ["Espectáculos navideños", "Brillo navideño", "Cuenta atrás", "Final por habitaciones", "Alterna dos escenas lentamente y vuelve a la primera.", "Diez pasos de un segundo y un final de cinco segundos.", "Cada habitación comienza dos segundos después de la anterior. La última escena dura ocho segundos.", "Crea dos escenas diferentes para el grupo seleccionado en Inicio.", "Elige al menos dos habitaciones con una escena en Inicio.", "Usar como nuevo espectáculo", "¿Reemplazar el borrador? Se conservarán los espectáculos guardados.", "Vista previa", "Elige hasta 20 habitaciones."],
+  };
+
+  function holidayTemplates(groups, openDraft) {
+    const words = holidayWords[language()] || holidayWords.en;
+    const panel = node("details", "", "holiday-shows");
+    const choices = node("div", "", "holiday-choices");
+    const description = node("p");
+    const settings = node("div", "", "holiday-settings");
+    const preview = node("div");
+    const notice = node("p");
+    notice.setAttribute("aria-live", "polite");
+    let template = 0;
+    let steps = [];
+    const use = action(words[9], () => {
+      if (!steps.length || isPlaying() || busy) return;
+      if ((draft.id || draft.name || draft.steps.length || draft.music) && !window.confirm(words[10])) return;
+      openDraft({name:words[template + 1], group:steps[0].group, steps});
+    });
+    function update(cues, warning = "") {
+      steps = warning ? [] : cues;
+      notice.textContent = warning;
+      notice.hidden = !warning;
+      use.disabled = !steps.length || shows.length >= maxShows;
+      preview.replaceChildren();
+      if (steps.length) {
+        const total = steps.reduce((seconds, step) => seconds + step.seconds, 0);
+        preview.append(node("strong", words[11] + " · " + total + " s"), showTimeline(steps));
+      }
+    }
+    function configure(index) {
+      template = index;
+      [...choices.children].forEach((button, i) => button.setAttribute("aria-pressed", String(i === index)));
+      description.textContent = words[index + 4];
+      settings.replaceChildren();
+      if (index === 2) {
+        const rooms = groups.filter(([id]) => inventory.groups[id].kind === "room");
+        const selectors = rooms.map(([group, name], i) => {
+          const options = scenes(group);
+          const select = dropdown(options, i < maxSteps ? options[0][0] : "", "–");
+          select.onchange = assemble;
+          settings.append(field(name, select));
+          return {group, select};
+        });
+        function assemble() {
+          const cues = selectors.filter(({select}) => select.value)
+            .map(({group, select}) => ({group, scene:select.value, seconds:2}));
+          if (cues.length) cues.at(-1).seconds = 8;
+          update(cues, cues.length < 2 ? words[8] : cues.length > maxSteps ? words[12] : "");
+        }
+        assemble();
+        return;
+      }
+      const options = scenes(draft.group);
+      if (options.length < 2) return update([], words[7]);
+      const first = dropdown(options, options[0][0]);
+      const second = dropdown(options, options[1][0]);
+      settings.append(field(t(2) + " A", first), field(t(2) + " B", second));
+      const assemble = () => {
+        const durations = index === 0 ? [15, 15, 15, 15, 20] : [...Array(10).fill(1), 5];
+        const cues = durations.map((seconds, i) => ({
+          group:draft.group, scene:i % 2 ? second.value : first.value, seconds,
+        }));
+        update(cues, first.value === second.value ? words[7] : "");
+      };
+      first.onchange = second.onchange = assemble;
+      assemble();
+    }
+    words.slice(1, 4).forEach((name, i) => choices.append(action(name, () => configure(i))));
+    panel.append(node("summary", words[0]), choices, description, settings, notice, preview, use);
+    configure(0);
+    return panel;
+  }
+
   function renderShows() {
     const labels = showText();
     const list = node("div", "", "lighting-show-library");
@@ -480,10 +558,13 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
       name.oninput = () => { draft.name = name.value; };
       const group = dropdown(groups, draft.group);
       group.onchange = () => {
+        const keepOpen = form.querySelector(".holiday-shows").open;
         draft.group = group.value;
         renderShows();
+        if (keepOpen) showSection.querySelector(".holiday-shows").open = true;
       };
       form.append(node("h3", draft.id ? draft.name : labels[17]), field(t(1), name), field(t(27), group));
+      form.append(holidayTemplates(groups, openDraft));
       const music = node("fieldset", "", "lighting-show-music");
       music.append(node("legend", labels[2]), node("p", labels[11]));
       const playerChoices = players.map(item => [item.id, item.name]);

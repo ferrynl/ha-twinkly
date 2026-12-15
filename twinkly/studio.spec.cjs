@@ -1475,3 +1475,53 @@ test('Mijn Huis calibrates a mobile wall and previews a room rainbow without sen
  expect(writes).toEqual(['calibrate','layout','layout']);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+for (const width of [390, 1440]) {
+ test('Christmas templates preview and save without playing at ' + width, async ({page}) => {
+  await page.setViewportSize({width,height:900});
+  const state = newProjects();
+  const writes = [];
+  page.on('request', request => {
+   if (request.method() === 'POST' && request.url().includes('/lighting')) writes.push(request.postDataJSON().action);
+  });
+  const groups = {hall:{name:'Hal',kind:'room'}, tree:{name:'Boom',kind:'group'}, living:{name:'Woonkamer',kind:'room'}};
+  const scenes = {gold:{name:'Goud',group:'hall'}, red:{name:'Rood',group:'hall'},
+   snow:{name:'Sneeuw',group:'living'}, green:{name:'Groen',group:'tree'}};
+  await page.route('**/lighting', route => route.fulfill({json:{lights:[],groups,scenes,connections:{}}}));
+  await page.route('**/lighting/projects', mockProjects(state));
+  await page.route('**/lighting/projects/music-players', route => route.fulfill({json:{players:[]}}));
+  await page.goto('http://127.0.0.1:8765/index.html#home');
+  await page.locator('#nav-shows').click();
+  const panel = page.locator('.holiday-shows');
+  await panel.locator('summary').click();
+  const use = panel.getByRole('button',{name:'Gebruik als nieuwe show'});
+  await expect(panel.locator('.show-track > *')).toHaveCount(5);
+  await panel.getByLabel('Scène B').selectOption('gold');
+  await expect(use).toBeDisabled();
+  await panel.getByRole('button',{name:'Aftellen'}).click();
+  await expect(panel.locator('.show-track > *')).toHaveCount(11);
+  await expect(panel).toContainText('15 s');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await use.click();
+  const builder = page.locator('.lighting-show-form');
+  await expect(builder.locator('.lighting-show-step')).toHaveCount(11);
+  await expect(builder.locator('.show-duration')).toHaveText('0:15');
+  await panel.locator('summary').click();
+  await panel.getByRole('button',{name:'Kamerfinale'}).click();
+  await expect(panel.locator('select')).toHaveCount(2);
+  await panel.getByRole('combobox',{name:'Hal'}).selectOption('');
+  await expect(use).toBeDisabled();
+  await panel.getByRole('combobox',{name:'Hal'}).selectOption('red');
+  page.once('dialog', dialog => dialog.dismiss());
+  await use.click();
+  await expect(builder.getByLabel('Shownaam')).toHaveValue('Aftellen');
+  page.once('dialog', dialog => dialog.accept());
+  await use.click();
+  await expect(builder.locator('.show-duration')).toHaveText('0:10');
+  expect(writes).toEqual([]);
+  await builder.getByRole('button',{name:'Opslaan',exact:true}).click();
+  await expect.poll(()=>state.shows.length).toBe(1);
+  expect(state.shows[0].steps).toEqual([{group:'hall',scene:'red',seconds:2},{group:'living',scene:'snow',seconds:8}]);
+  expect(writes).toEqual(['save']);
+ });
+}

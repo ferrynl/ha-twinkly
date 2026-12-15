@@ -147,3 +147,13 @@ Open **Google Home** in het menu voor een kopieerbaar script. Kies **Eigen opges
 - **Hue** gebruikt de lokale Bridge. Controleer de certificaatvingerafdruk, koppel met de fysieke knop en test per Bridge een lamp. Voor realtime muziek is een geschikte Entertainment-ruimte nodig.
 - **Govee LAN** toont alleen bediening die het apparaat via een statusantwoord meldt. Drie opeenvolgende onbeantwoorde controles geven ‘Niet bereikbaar’. Een nieuw antwoord herstelt de status. Een verzonden UDP-opdracht blijft onbevestigd.
 - **Govee Cloud** is optioneel. Scènes en segmenten hangen af van de door het model gemelde mogelijkheden. De app streamt geen muziek via de cloud. Controleer per model de LAN-bediening en test het herstel van de oude toestand na een lichttest.
+
+## Kerstshows maken
+
+Open **Showbouwer**, kies de groep en klap **Kerstshows** open. De voorbeelden gebruiken je eigen scènes uit Home. Je kunt de kleuren, helderheid en aan/uit-stand dus vooraf in Home bepalen.
+
+- **Kerstgloed** wisselt twee scènes af in vijf stappen van samen 80 seconden. Kies bijvoorbeeld warm wit en zacht goud.
+- **Aftellen** wisselt tien seconden lang elke seconde van scène en eindigt met vijf seconden scène A.
+- **Kamerfinale** start elke twee seconden een scène in de volgende kamer. De laatste stap duurt acht seconden. Kies per kamer een scène of kies ‘–’ om die kamer over te slaan. Je hebt twee tot twintig kamers met scènes nodig.
+
+Bekijk de tijdlijn en kies **Gebruik als nieuwe show**. Een bestaand concept wordt alleen na bevestiging vervangen. Pas daarna de volgorde, duur en muziek aan en kies **Opslaan**. Alleen **Afspelen** start de show.
