@@ -5,7 +5,7 @@
 - We breiden de praktijktests uit voor Twinkly-groepen, Hue Entertainment, Govee LAN en cloud, Google Home en Music Assistant. Bij verbindingsproblemen moet de app sneller laten zien welke kamer, lamp of dienst aandacht nodig heeft.
 
 ## Kamers, shows en instellingen
-- We maken het makkelijker om grotere plattegronden te bewerken, lampen precies te plaatsen en shows per kamer op te bouwen. Daarbij verbeteren we ook het wisselen tussen scènes en de afstemming tussen muziek en licht.
+- In 2.0.9 kun je kamers centreren, de positie in meters invoeren en het 3D-beeld verschuiven. In 2.1.0 kun je de muziekstart compenseren en scènes geleidelijk laten wisselen. Test de timing nog met meerdere merken en kamers.
 - We werken Instellingen, de handleidingen en het Test Center verder uit, zodat koppelen, testen en herstellen ook duidelijk blijven als je meerdere Bridges of veel lampen hebt.
 
 # 3.0 — Kerstrelease gepland voor december

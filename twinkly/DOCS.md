@@ -177,3 +177,9 @@ Alleen geselecteerde Matter-entiteiten van het type light en switch worden aange
 ## Grote plattegronden
 
 Kies bij meerdere kamers in de 2D-plattegrond een kamer om deze te centreren. Stel X en Z in meters in en kies **Opslaan**. Met de pijltjestoetsen op een kamertegel verplaats je die kamer 25 cm per keer. Houd Shift ingedrukt voor 5 cm. In 3D verschuift **Beeld verschuiven** alleen het zicht op je huis. Sleep of gebruik de pijltjestoetsen. **Beginstand** herstelt het oorspronkelijke beeld.
+
+## Muziek en scèneovergangen
+
+Kies in de Showbouwer onder **Scèneovergang** voor direct wisselen of een overgang van 0,5, 1 of 2 seconden. Bij twee opeenvolgende ingeschakelde scènes in dezelfde groep verandert de app de helderheid en kleur stapsgewijs als beide scènes die waarden bevatten. Bij een andere kamer, een uitgeschakelde scène of een wintereffect wisselt de show direct. De overgang valt binnen de tijd van de nieuwe stap en eindigt uiterlijk een kwart seconde voor het geplande einde, voor zover de apparatuur op tijd reageert.
+
+Hoor je de muziek pas nadat het licht al verandert? Kies je Music Assistant-speler en vul bij **Wachttijd na muziekstart** bijvoorbeeld 750 ms in. De eerste stap wacht dan 0,75 seconde na het antwoord van Music Assistant. Je kunt 0 tot 10.000 ms instellen. Dit is een vaste correctie per show. De app meet het geluid van je luidspreker niet. Bij een mislukte muziekstart begint de lichtshow meteen.

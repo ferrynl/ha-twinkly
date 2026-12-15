@@ -638,6 +638,15 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
       form.append(node("h3", draft.id ? draft.name : labels[17]), field(t(1), name), field(t(27), group));
       const templateGroups = groups.filter(([id]) => scenes(id).length);
       if (templateGroups.length) form.append(holidayTemplates(templateGroups, openDraft));
+      const timing = ({
+        nl:["Scèneovergang", "Direct", "Wachttijd na muziekstart (ms)"],
+        en:["Scene transition", "Instant", "Delay after music starts (ms)"],
+        de:["Szenenübergang", "Sofort", "Verzögerung nach Musikstart (ms)"],
+        es:["Transición de escena", "Inmediata", "Espera tras iniciar la música (ms)"]
+      })[language()];
+      const fade = dropdown([["0",timing[1]],["500","0.5 s"],["1000","1 s"],["2000","2 s"]], String(draft.fade_ms || 0));
+      fade.onchange = () => { draft.fade_ms = Number(fade.value); };
+      form.append(field(timing[0], fade));
       const music = node("fieldset", "", "lighting-show-music");
       music.append(node("legend", labels[2]), node("p", labels[11]));
       const playerChoices = players.map(item => [item.id, item.name]);
@@ -665,7 +674,10 @@ window.createLightingTools = ({mount, house, nav, api, node, field, language, ro
         const preview = action(({nl:"Test muziek", en:"Test music", de:"Musik testen", es:"Probar música"})[language()], () => {
           change({action: "preview_music", music: draft.music}, showStatus);
         }, !media.value.trim());
-        music.append(field(labels[4], media), field(labels[5], type), preview);
+        const delay = Object.assign(node("input"), {type:"number", min:0, max:10000, step:1,
+          required:true, value:draft.music.delay_ms || 0});
+        delay.oninput = () => { draft.music.delay_ms = delay.valueAsNumber; };
+        music.append(field(labels[4], media), field(labels[5], type), field(timing[2], delay), preview);
       }
       form.append(music);
       const duration = node("span", "", "show-duration");

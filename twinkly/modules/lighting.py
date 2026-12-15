@@ -248,9 +248,42 @@ class Lighting:
             for step in show["steps"]
         )
 
-    async def run_scene(self, identifier, expected_group=None, provider="all"):
+    async def fade_scene(self, source, scene, lights, members, duration, stop):
+        # Only interpolate properties explicitly set by both scenes.
+        fields = [field for field in ("brightness", "color")
+                  if field in source and field in scene and source[field] != scene[field]]
+        if not fields or not source["on"] or not scene["on"] or source["group"] != scene["group"]:
+            return
+        loop = asyncio.get_running_loop()
+        start = loop.time()
+        frames = max(2, round(duration * 4))
+        for index in range(1, frames + 1):
+            remaining = start + duration * index / frames - loop.time()
+            if remaining <= 0:
+                continue
+            try:
+                await asyncio.wait_for(stop.wait(), remaining)
+                return
+            except TimeoutError:
+                pass
+            if index == frames or stop.is_set():
+                break
+            def mix(a, b):
+                return round(a + (b - a) * index / frames)
+            for field in fields:
+                if stop.is_set():
+                    return
+                a, b = source[field], scene[field]
+                value = [mix(x, y) for x, y in zip(a, b)] if field == "color" else mix(a, b)
+                if field == "color" and not any(value):
+                    continue
+                await asyncio.gather(*(self.send(key, lights.get(key), field, value) for key in members))
+
+    async def run_scene(self, identifier, expected_group=None, provider="all", *,
+                        previous=None, duration=0, stop=None):
         async with self.control_lock:
-            scene = self.store.load_scenes().get(identifier)
+            scenes = self.store.load_scenes()
+            scene = scenes.get(identifier)
             if scene is None:
                 raise web.HTTPNotFound()
             scene = scene_settings(scene)
@@ -265,10 +298,14 @@ class Lighting:
             if self.music.members.intersection(members):
                 await self.music.stop()
             lights = await self.command_lights(members, provider)
+            if previous in scenes and duration and stop is not None:
+                await self.fade_scene(scene_settings(scenes[previous]), scene, lights, members, duration, stop)
             commands = [("power", scene["on"])]
             commands.extend((action, scene[action]) for action in ("color", "brightness") if action in scene)
             results = {key: {} for key in members}
             for action, value in commands:
+                if stop is not None and stop.is_set():
+                    break
                 outcomes = await asyncio.gather(*(self.send(key, lights.get(key), action, value) for key in members))
                 for key, outcome in zip(members, outcomes):
                     results[key][action] = outcome

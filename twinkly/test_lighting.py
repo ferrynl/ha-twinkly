@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, Mock, patch
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
-from modules.lighting import light_key
+from modules.lighting import Lighting, light_key
 from modules.lighting_projects import Playback, show_settings, start_show_music
 from modules.provider_routes import install
 from modules.provider_store import ProviderStore
@@ -18,6 +18,38 @@ AREA = "38a6171a-af01-4eea-a634-c84b79b56a05"
 
 
 class ShowMusicTests(unittest.IsolatedAsyncioTestCase):
+    async def test_fade_midpoint_and_stop(self):
+        lighting = Lighting(SimpleNamespace(), None, None, None)
+        lighting.send = AsyncMock(return_value="accepted")
+        source = dict(group="hall", on=True, brightness=20, color=[255, 0, 0])
+        target = dict(source, brightness=80, color=[0, 0, 255])
+        stop = asyncio.Event()
+        await lighting.fade_scene(source, target, {"lamp": {}}, ["lamp"], .5, stop)
+        self.assertEqual([call.args[2:] for call in lighting.send.await_args_list],
+                         [("brightness", 50), ("color", [128, 0, 128])])
+        lighting.send.reset_mock()
+        stop.set()
+        await lighting.fade_scene(source, target, {"lamp": {}}, ["lamp"], .5, stop)
+        lighting.send.assert_not_awaited()
+
+    async def test_show_delay_and_bounded_transition(self):
+        music = {"player": "media_player.test", "media_id": "track", "delay_ms": 750}
+        body = {"name": "Kerst", "group": "a" * 32, "music": music, "fade_ms": 2000,
+                "steps": [{"scene": key * 32, "seconds": 1} for key in "bc"]}
+        for invalid in [dict(body, fade_ms=-1), dict(body, music=dict(music, delay_ms=10001))]:
+            with self.assertRaises(ValueError):
+                show_settings(invalid)
+        lighting = SimpleNamespace(valid_show=lambda show: True,
+                                   run_scene=AsyncMock(return_value={"lamp": {"power": "accepted"}}))
+        player = Playback(lighting)
+        player.wait_until_stopped = AsyncMock()
+        with patch("modules.lighting_projects.start_show_music", new=AsyncMock()), \
+             patch("modules.lighting_projects.show_music_service", new=AsyncMock()):
+            player.start(dict(show_settings(body), id="test"))
+            await player.task
+        self.assertEqual(player.wait_until_stopped.await_args_list[0].args, (.75,))
+        lighting.run_scene.assert_awaited_with("c" * 32, "a" * 32, previous="b" * 32, duration=.75, stop=player.stop)
+
     async def test_show_music_starts_then_stops_on_cancel(self):
         scene_applied = asyncio.Event()
 

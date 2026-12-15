@@ -110,6 +110,11 @@ def show_settings(data):
             cue["group"] = identifier(step["group"])
         normalized.append(cue)
     show = {"name": name.strip(), "group": group, "steps": normalized}
+    fade = data.get("fade_ms", 0)
+    if type(fade) is not int or fade not in (0, 500, 1000, 2000):
+        raise ValueError("Invalid transition")
+    if fade:
+        show["fade_ms"] = fade
     if data.get("music") is not None:
         show["music"] = music_settings(data["music"])
     return show
@@ -123,7 +128,13 @@ def music_settings(music):
             or not isinstance(media_id, str) or not 1 <= len(media_id.strip()) <= 500
             or media_type not in ("", "track", "playlist", "album", "radio")):
         raise ValueError("Invalid show music")
-    return {"player": player, "media_id": media_id.strip(), "media_type": media_type}
+    delay = music.get("delay_ms", 0)
+    if type(delay) is not int or not 0 <= delay <= 10000:
+        raise ValueError("Invalid playback delay")
+    settings = {"player": player, "media_id": media_id.strip(), "media_type": media_type}
+    if delay:
+        settings["delay_ms"] = delay
+    return settings
 
 
 def spatial_position(point, direction, effect):
@@ -226,9 +237,18 @@ class Playback:
             if "effect" in step and step["effect"] not in rooms.get(step.get("group", show["group"]), {}):
                 raise ValueError("Unavailable room effect")
 
+        previous = None
+
         async def apply(step):
+            nonlocal previous
             group = step.get("group", show["group"])
+            source, previous = previous, step
             if "effect" not in step:
+                if (show.get("fade_ms") and source and "scene" in source
+                        and source.get("group", show["group"]) == group):
+                    duration = min(show["fade_ms"] / 1000, step["seconds"] - .25)
+                    return await self.lighting.run_scene(step["scene"], group, previous=source["scene"],
+                                                         duration=duration, stop=self.stop)
                 return await self.lighting.run_scene(step["scene"], group)
             points = rooms[group][step["effect"]]
             members = set(self.lighting.store.load_groups()[group]["members"])
@@ -329,6 +349,8 @@ class Playback:
                 try:
                     await start_show_music(music)
                     music_started = True
+                    if music.get("delay_ms") and self.status["kind"] == "show":
+                        await self.wait_until_stopped(music["delay_ms"] / 1000)
                 except (ClientError, TimeoutError, ValueError):
                     LOG.warning("Music Assistant could not start show music", exc_info=True)
                     self.status["music_error"] = "start"
@@ -373,7 +395,7 @@ class Playback:
                 if "due" not in step:
                     # Music continues while devices answer. Do not accumulate network
                     # latency across cues or send a burst to catch up after a stall.
-                    if (music_started and self.status["kind"] == "show") or "effect" in step:
+                    if self.status["kind"] == "show":
                         due = max(due + step["seconds"], loop.time())
                     else:
                         due = loop.time() + step["seconds"]

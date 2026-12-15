@@ -1,3 +1,7 @@
+## 2.1.0
+
+- Stel de wachttijd na de muziekstart in en laat kleur en helderheid geleidelijk wisselen tussen scènes van dezelfde groep. De tijdlijn houdt rekening met de duur van lampopdrachten.
+
 ## 2.0.9
 
 - Centreer kamers op de plattegrond, stel hun positie in meters in en verschuif het 3D-beeld met muis, aanraking of toetsenbord.

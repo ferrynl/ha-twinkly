@@ -529,8 +529,10 @@ test('a saved mixed show with Music Assistant keeps playing after leaving Showbo
  const {context, page} = await setup();
  const builder = page.locator('#lighting-tools section').filter({hasText:'Showbouwer'});
  await builder.getByLabel('Shownaam').fill('Kerstshow');
+ await builder.getByLabel("Scèneovergang").selectOption("1000");
  await builder.getByLabel('Speler', {exact:true}).selectOption('media_player.ma_room');
  await builder.getByLabel('Nummer, afspeellijst of link').fill('library://playlist/42');
+ await builder.getByLabel("Wachttijd na muziekstart (ms)").fill("750");
  await builder.getByRole('button',{name:'Test muziek'}).click();
  await expect(builder.getByRole('status')).toHaveText('Muziektest speelt');
  await builder.getByRole('button',{name:'Stoppen'}).click();
@@ -549,7 +551,8 @@ test('a saved mixed show with Music Assistant keeps playing after leaving Showbo
  await builder.getByRole('button',{name:'Opslaan'}).click();
  await builder.getByRole('button',{name:'Afspelen'}).click();
  await expect(builder.getByRole('status')).toHaveText('Stap 1 / 2');
- expect(state.shows[0].music).toEqual({player:'media_player.ma_room',media_id:'library://playlist/42'});
+ expect(state.shows[0].fade_ms).toBe(1000);
+ expect(state.shows[0].music).toEqual({delay_ms:750,player:'media_player.ma_room',media_id:'library://playlist/42'});
  expect(state.shows[0].steps.map(step => [step.group, step.scene])).toEqual([['hall','cool'],['room','warm']]);
  await page.locator('#nav-settings').click();
  await context.close();
