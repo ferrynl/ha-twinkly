@@ -689,6 +689,8 @@
       id.value = identifier;
       address.value = ip;
       pin.value = "";
+      find.hidden = !reconnect;
+      match.replaceChildren();
       submit.textContent = t(reconnect ? 15 : 14);
       setup.open = true;
     }
@@ -696,8 +698,55 @@
       const connection = node("div", "", "lighting-connection");
       connection.append(node("span", row.id + " · " + row.address + " · " + status({...row, provider: brand})),
         button(t(15), () => { select(row.id, row.address, true); address.focus(); }));
+      connection.dataset.issue = String(!reachable(row));
       rows.append(connection);
     }
+    if (connections?.length && !onConnected) {
+      const search = Object.assign(node("input"), {type:"search",placeholder:help(1)});
+      const only = Object.assign(node("input"), {type:"checkbox"});
+      const count = node("small");
+      count.setAttribute("aria-live","polite");
+      function filter() {
+        let visible = 0;
+        const query = search.value.trim().toLowerCase();
+        connections.forEach((row,index) => {
+          const show = (!only.checked || !reachable(row)) && (row.id + " " + row.address).toLowerCase().includes(query);
+          rows.children[index].hidden = !show;
+          if (show) visible++;
+        });
+        count.textContent = visible + " / " + connections.length;
+      }
+      search.oninput = only.onchange = filter;
+      filter();
+      const tools = node("div", "", "connection-filter");
+      tools.append(field(help(1), search), field(help(0), only), count);
+      card.append(tools);
+    }
+    const match = node("div", "", "lighting-controls");
+    match.setAttribute("role","status");
+    const find = button(help(3), async () => {
+      const original = id.value;
+      const before = address.value;
+      match.replaceChildren();
+      try {
+        const result = await api("providers/" + brand + "/discover", {});
+        if (id.value !== original || address.value !== before) return;
+        const matches = result.devices.filter(device => brand === "hue"
+          ? device.bridge_id?.toLowerCase() === original.toLowerCase() : device.device === original);
+        const ips = new Set(matches.flatMap(device => device.ip ? [device.ip] : device.addresses || []));
+        match.append(node("small", help(ips.size ? 5 : 4)));
+        for (const ip of ips) match.append(button(ip, () => {
+          if (id.value !== original) return;
+          select(original, ip, true);
+          address.focus();
+        }));
+      } catch {
+        match.append(node("small", t(32)));
+      }
+    });
+    find.hidden = true;
+    id.oninput = () => { find.hidden = true; match.replaceChildren(); pin.value = ""; };
+    setup.append(find, match);
     setup.append(node("p", t(brand === "hue" ? 21 : 22)), button(t(13), async () => {
       const result = await api("providers/" + brand + "/discover", {});
       found.replaceChildren();
@@ -734,6 +783,14 @@
     });
     setup.append(form);
     card.append(rows, setup);
+    if (!onConnected && repairTarget?.brand === brand) {
+      const target = connections?.find(row => row.id === repairTarget.id);
+      repairTarget = undefined;
+      if (target) {
+        select(target.id, target.address, true);
+        requestAnimationFrame(() => { if (find.isConnected) find.focus(); });
+      }
+    }
     return card;
   }
 
@@ -815,6 +872,16 @@
   }
 
   const hueTestPanel = lampTestPanel("hue", el("tests-content"));
+  const recoveryWords = {
+    nl:["Alleen aandachtspunten","Zoek op ID of adres","Verbinding herstellen","Zoek dit apparaat","Geen passend apparaat gevonden. Controleer voeding en netwerk.","Controleer het gevonden adres voordat je opnieuw koppelt.","LAN-status ontvangen","Controleer de Bridge en de netwerkkabel.","Controleer voeding en LAN-bediening in Govee Home.","Controleer de entiteit in Home Assistant en de lijst matter_entities.","Controleer voeding en wifi en zoek de lamp opnieuw.","Controleer de groepsleden in Home.","Geen aandachtspunten gevonden.","Controleer het apparaat en probeer opnieuw."],
+    en:["Needs attention only","Search ID or address","Repair connection","Find this device","No match. Check power and network.","Verify the address before reconnecting.","LAN status received","Check the Bridge and network cable.","Check power and LAN control in Govee Home.","Check the Home Assistant entity and matter_entities.","Check power and Wi-Fi and rediscover the light.","Check group members in Home.","No issues found.","Check the device and retry."],
+    de:["Nur Probleme","ID oder Adresse suchen","Verbindung reparieren","Dieses Gerät suchen","Kein Treffer. Strom und Netzwerk prüfen.","Adresse vor der Kopplung prüfen.","LAN-Status empfangen","Bridge und Netzwerkkabel prüfen.","Strom und LAN-Steuerung in Govee Home prüfen.","Home Assistant-Entität und matter_entities prüfen.","Strom und WLAN prüfen und Lampe erneut suchen.","Gruppenmitglieder unter Start prüfen.","Keine Probleme gefunden.","Gerät prüfen und erneut versuchen."],
+    es:["Solo incidencias","Buscar ID o dirección","Reparar conexión","Buscar este dispositivo","Sin coincidencias. Comprueba la alimentación y la red.","Comprueba la dirección antes de vincular.","Estado LAN recibido","Comprueba el Bridge y el cable de red.","Comprueba la alimentación y el control LAN en Govee Home.","Comprueba la entidad de Home Assistant y matter_entities.","Comprueba la alimentación y el wifi y vuelve a buscar la luz.","Comprueba los miembros del grupo en Inicio.","Sin incidencias.","Comprueba el dispositivo e inténtalo de nuevo."]
+  };
+  const help = i => (recoveryWords[el("language").value] || recoveryWords.en)[i];
+  const reachable = item => ["online","reported"].includes(item?.status);
+  let issuesOnly = false;
+  let repairTarget;
   const diagnostics = node("section", "", "lighting-diagnostics");
   el("tests-content").before(diagnostics);
   function renderDiagnostics() {
@@ -823,26 +890,45 @@
       de: ["Verbindungen nach Marke und Raum", "Fehlt", "Erneut prüfen"],
       es: ["Conexiones por marca y habitación", "Falta", "Volver a comprobar"]
     })[el("language").value] || ["Connections by brand and room", "Missing", "Check again"];
-    diagnostics.replaceChildren(node("h3", labels[0]), button(labels[2], () => refresh().catch(() => diagnostics.append(node("p", t(4))))));
+    const only = Object.assign(node("input"), {type:"checkbox",checked:issuesOnly});
+    only.onchange = () => { issuesOnly = only.checked; renderDiagnostics(); diagnostics.querySelector("input").focus(); };
+    diagnostics.replaceChildren(node("h3", labels[0]), field(help(0), only),
+      button(labels[2], () => refresh().catch(() => diagnostics.append(node("p", t(32))))));
     if (!data) return;
     const lights = new Map(data.lights.map(light => [light.id, light]));
-    function row(name, members, failed) {
+    const tips = {hue:7, govee:8, matter:9, twinkly:10};
+    function row(name, members, failed, brand) {
+      const links = ["hue","govee"].includes(brand) ? data.connections?.[brand] || [] : [];
+      const problems = links.filter(link => !reachable(link));
+      const offline = members.filter(light => !reachable(light));
+      if (issuesOnly && !failed && !problems.length && !offline.length) return;
       const item = node("article");
-      const online = members.filter(light => light?.status === "online").length;
-      item.append(node("strong", name), node("span", failed ? t(4) : online + "/" + members.length + " · " + t(3)));
-      for (const light of members) {
-        if (light?.status !== "online") item.append(node("small", light ? light.name + " · " + status(light) : labels[1]));
+      const count = members.length - offline.length;
+      item.append(node("strong", name), node("span", failed ? t(32) : count + "/" + members.length + " · " + t(3)));
+      for (const light of offline) item.append(node("small", light ? light.name + " · " + status(light) : labels[1]));
+      if (members.some(light => light?.status === "reported")) item.append(node("small", help(6)));
+      if (failed || problems.length || offline.length) {
+        item.dataset.issue = "true";
+        item.append(node("small", help(!brand ? 11 : brand === "hue" && !problems.length && !failed ? 13 : tips[brand])));
+      }
+      for (const link of problems) {
+        item.append(node("small", link.id + " · " + link.address + " · " + status({...link,provider:brand})),
+          button(help(2) + " · " + link.id, () => {
+            repairTarget = {brand, id:link.id};
+            el("nav-settings").click();
+          }));
       }
       diagnostics.append(item);
     }
     for (const [brand, name] of Object.entries(brands)) {
       const members = data.lights.filter(light => light.provider === brand);
       const failed = data.connections?.[brand] === null;
-      if (members.length || failed) row(name, members, failed);
+      if (members.length || failed || data.connections?.[brand]?.length) row(name, members, failed, brand);
     }
     for (const group of Object.values(data.groups || {})) {
       if (group.kind === "room") row(group.name, (group.members || []).map(id => lights.get(id)));
     }
+    if (issuesOnly && !diagnostics.querySelector("article")) diagnostics.append(node("p", help(12)));
   }
 
   const goveeTestPanel = lampTestPanel("govee", hueTestPanel.section);

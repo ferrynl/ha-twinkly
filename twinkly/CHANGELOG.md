@@ -1,3 +1,8 @@
+## 2.1.1
+
+- Filter het Test Center op aandachtspunten en open de juiste koppeling vanuit een onbereikbare Hue Bridge of Govee-lamp.
+- Zoek in Instellingen op ID of adres en controleer een gewijzigd LAN-adres voordat je opnieuw koppelt.
+
 ## 2.1.0
 
 - Stel de wachttijd na de muziekstart in en laat kleur en helderheid geleidelijk wisselen tussen scènes van dezelfde groep. De tijdlijn houdt rekening met de duur van lampopdrachten.

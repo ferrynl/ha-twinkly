@@ -1599,3 +1599,38 @@ test('Showbouwer saves a winter effect as a timed room step', async ({page}) => 
  await form.getByRole('button',{name:'Opslaan'}).click();
  await expect.poll(()=>state.shows[0]?.steps).toEqual([{group:'hall',effect:'tree',seconds:3}]);
 });
+
+for (const brand of ['hue','govee']) {
+ test('Test Center guides recovery for a single ' + brand + ' connection', async ({page}) => {
+  await page.setViewportSize({width:390,height:900});
+  const links = [{id:'first',address:'192.168.1.2',status:'online'},
+   {id:'second',address:'192.168.1.3',status:'unavailable'}];
+  const lights = [{id:'strip',name:'Strip',provider:'govee',status:'reported',capabilities:{},state:{}}];
+  await page.route('**/lighting', route => route.fulfill({json:{lights,groups:{},scenes:{},connections:{[brand]:links}}}));
+  const writes = [];
+  page.on('request',req=>{if(req.method()==='POST' && req.url().includes('/providers/')) writes.push(req.url().split('/').pop());});
+  await page.route('**/providers/'+brand+'/discover',route=>route.fulfill({json:{devices:brand==='hue'
+    ? [{bridge_id:'first',addresses:['192.168.1.22']},{bridge_id:'SECOND',addresses:['192.168.1.33']}]
+    : [{device:'first',ip:'192.168.1.22'},{device:'second',ip:'192.168.1.33'}]}}));
+  await page.goto('http://127.0.0.1:8765/index.html#home');
+  await page.locator('#nav-tests').click();
+  const panel = page.locator('.lighting-diagnostics');
+  await expect(panel).toContainText('LAN-status ontvangen');
+  await panel.getByLabel('Alleen aandachtspunten').check();
+  await expect(panel.locator('article')).toHaveCount(1);
+  await panel.getByRole('button',{name:'Verbinding herstellen · second'}).click();
+  const card = page.locator('#lighting-settings [data-provider='+brand+']');
+  await expect(card.getByLabel('Apparaat-ID')).toHaveValue('second');
+  await card.getByLabel('Alleen aandachtspunten').check();
+  await expect(card.locator('.lighting-connection:visible')).toHaveCount(1);
+  await card.getByRole('searchbox').fill('192.168.1.2');
+  await expect(card.locator('.lighting-connection:visible')).toHaveCount(0);
+  await card.getByRole('button',{name:'Zoek dit apparaat'}).click();
+  await card.getByRole('button',{name:'192.168.1.33'}).click();
+  await expect(card.getByLabel('LAN-adres')).toHaveValue('192.168.1.33');
+  await expect(card.getByLabel('Apparaat-ID')).toHaveValue('second');
+  if (brand==='hue') await expect(card.getByLabel('SHA256-vingerafdruk')).toHaveValue('');
+  expect(writes).toEqual(['discover']);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
+ });
+}

@@ -6,7 +6,7 @@
 
 ## Kamers, shows en instellingen
 - In 2.0.9 kun je kamers centreren, de positie in meters invoeren en het 3D-beeld verschuiven. In 2.1.0 kun je de muziekstart compenseren en scènes geleidelijk laten wisselen. Test de timing nog met meerdere merken en kamers.
-- We werken Instellingen, de handleidingen en het Test Center verder uit, zodat koppelen, testen en herstellen ook duidelijk blijven als je meerdere Bridges of veel lampen hebt.
+- In 2.1.1 filter je het Test Center op aandachtspunten en zoek je in Instellingen op ID of adres. Vanuit een melding kun je de juiste Hue- of Govee-koppeling herstellen. Test dit nog met meerdere fysieke Bridges en gewijzigde LAN-adressen.
 
 # 3.0 — Kerstrelease gepland voor december
 

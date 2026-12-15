@@ -183,3 +183,20 @@ Kies bij meerdere kamers in de 2D-plattegrond een kamer om deze te centreren. St
 Kies in de Showbouwer onder **Scèneovergang** voor direct wisselen of een overgang van 0,5, 1 of 2 seconden. Bij twee opeenvolgende ingeschakelde scènes in dezelfde groep verandert de app de helderheid en kleur stapsgewijs als beide scènes die waarden bevatten. Bij een andere kamer, een uitgeschakelde scène of een wintereffect wisselt de show direct. De overgang valt binnen de tijd van de nieuwe stap en eindigt uiterlijk een kwart seconde voor het geplande einde, voor zover de apparatuur op tijd reageert.
 
 Hoor je de muziek pas nadat het licht al verandert? Kies je Music Assistant-speler en vul bij **Wachttijd na muziekstart** bijvoorbeeld 750 ms in. De eerste stap wacht dan 0,75 seconde na het antwoord van Music Assistant. Je kunt 0 tot 10.000 ms instellen. Dit is een vaste correctie per show. De app meet het geluid van je luidspreker niet. Bij een mislukte muziekstart begint de lichtshow meteen.
+
+## Verbindingen controleren en herstellen
+
+Open **Test Center → Verbindingen per merk en kamer** en kies **Alleen aandachtspunten**. Controleer eerst de voeding en het netwerk en kies daarna **Opnieuw controleren**. Een ontvangen Govee LAN-status betekent dat de lamp antwoordde. Of een specifieke opdracht is uitgevoerd, moet je apart controleren.
+
+- **Hue** — Als de Bridge bereikbaar is en één lamp ontbreekt, controleer die lamp in de Hue-app. Als de hele Bridge ontbreekt, controleer dan ook de netwerkkabel. Een onbereikbare Bridge blijft zichtbaar als er nog geen lampen zijn ingelezen.
+- **Govee** — Controleer of LAN-bediening aanstaat in Govee Home.
+- **Twinkly** — Controleer wifi en voeding en zoek de lamp opnieuw.
+- **Matter** — Controleer de entiteit in Home Assistant en de instelling `matter_entities`.
+- **Ontbrekend kamerlid** — Controleer in Home welke lampen aan de kamer zijn toegewezen. Herstel eerst de verbinding voordat je de groep wijzigt.
+
+### Gewijzigd adres van een Hue Bridge of Govee-apparaat
+
+1. Kies **Verbinding herstellen** bij de juiste ID. Je kunt ook in **Instellingen → Verbindingen** op ID of adres zoeken en **Opnieuw koppelen** kiezen.
+2. Kies **Zoek dit apparaat**. Alleen gevonden adressen voor die ID verschijnen. Controleer het adres ook in je router of de app van de fabrikant. Een overeenkomende ID bewijst de identiteit van het apparaat niet.
+3. Selecteer het juiste adres. Controleer bij Hue opnieuw de certificaatvingerafdruk via een vertrouwde bron en volg de koppelstappen. Bevestig alleen als de gegevens kloppen.
+4. Kies **Opnieuw koppelen** in het formulier om de verbinding op te slaan. Controleer daarna de status in het Test Center. Bij een mislukte zoekactie blijft de bestaande koppeling behouden.
